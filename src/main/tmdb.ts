@@ -21,7 +21,7 @@ import type {
 } from "../shared/recommendations";
 import { createBoundedCache } from "./anilist/cache";
 import { createRequestGate, type RequestGate } from "./anilist/request-queue";
-import { PROVIDER_USER_AGENT, ProviderTransport } from "./provider-transport";
+import { PROVIDER_USER_AGENT, ProviderTransport, type RequestWait } from "./provider-transport";
 
 // TMDB serves the same v3 API from both hosts. Some networks reset connections to the primary
 // host, so a transport-level failure (never an HTTP status) retries once on the alternate host.
@@ -31,6 +31,8 @@ const FALLBACK_PREFERENCE_MS = 30 * 60_000;
 const TMDB_IMAGE_URL = "https://image.tmdb.org/t/p";
 const REQUEST_TIMEOUT_MS = 12_000;
 const PAGE_LIMIT = 20;
+/** TMDB serves no page past this one, whatever total it reports. */
+const MAX_PAGE = 500;
 
 type Fetcher = typeof fetch;
 
@@ -92,7 +94,12 @@ export class TmdbClient {
     return result;
   }
 
-  public async search(query: string, type: MoreMediaType, page: number): Promise<MoreCatalogPage> {
+  public async search(
+    query: string,
+    type: MoreMediaType,
+    page: number,
+    wait?: RequestWait,
+  ): Promise<MoreCatalogPage> {
     this.assertPage(page);
     const normalizedQuery = query.trim();
     if (!normalizedQuery || normalizedQuery.length > 100) {
@@ -102,10 +109,12 @@ export class TmdbClient {
     const cached = this.pageCache.get(key);
     if (cached) return cached;
     const mediaType = type === "MOVIE" ? "movie" : "tv";
-    const payload = await this.requestJson(`/search/${mediaType}`, page, {
-      query: normalizedQuery,
-      include_adult: "false",
-    });
+    const payload = await this.requestJson(
+      `/search/${mediaType}`,
+      page,
+      { query: normalizedQuery, include_adult: "false" },
+      wait,
+    );
     const result = parseCatalogPage(payload, type, page);
     this.pageCache.set(key, result);
     return result;
@@ -115,7 +124,7 @@ export class TmdbClient {
    * Filtered browsing for More search. Without a title it is one `/discover` page; with a title
    * TMDB search cannot filter, so the search page is narrowed here by the same fields.
    */
-  public async browse(input: MoreBrowseInput): Promise<MoreCatalogPage> {
+  public async browse(input: MoreBrowseInput, wait?: RequestWait): Promise<MoreCatalogPage> {
     this.assertPage(input.page);
     const { type, page } = input;
     const mediaType = type === "MOVIE" ? "movie" : "tv";
@@ -129,6 +138,11 @@ export class TmdbClient {
     const key = `browse:${JSON.stringify({ ...input, query: query?.toLocaleLowerCase() })}`;
     const cached = this.pageCache.get(key);
     if (cached) return cached;
+    const today = new Date().toISOString().slice(0, 10);
+    // "Newest" means already released, unless a coming year is asked for.
+    const releasedOnly =
+      input.sort === "newest" &&
+      (input.year === undefined || input.year <= Number(today.slice(0, 4)));
     let result: MoreCatalogPage;
     if (query) {
       const dateField = type === "MOVIE" ? "release_date" : "first_air_date";
@@ -140,6 +154,10 @@ export class TmdbClient {
         (input.year === undefined ||
           (typeof row[dateField] === "string" &&
             (row[dateField] as string).startsWith(String(input.year)))) &&
+        (!releasedOnly ||
+          (typeof row[dateField] === "string" &&
+            row[dateField] !== "" &&
+            (row[dateField] as string) <= today)) &&
         (input.minScore === undefined ||
           (typeof row.vote_average === "number" &&
             row.vote_average >= input.minScore &&
@@ -151,10 +169,12 @@ export class TmdbClient {
       let payload: Record<string, unknown> = {};
       let last = page;
       for (let current = page; current < page + MAX_FILTERED_SEARCH_PAGES; current += 1) {
-        const response = await this.requestJson(`/search/${mediaType}`, current, {
-          query,
-          include_adult: "false",
-        });
+        const response = await this.requestJson(
+          `/search/${mediaType}`,
+          current,
+          { query, include_adult: "false" },
+          wait,
+        );
         if (!isRecord(response) || !Array.isArray(response.results))
           throw new Error("TMDB returned an invalid catalog response.");
         payload = response;
@@ -165,13 +185,15 @@ export class TmdbClient {
             kept.push(row);
           }
         const totalPages =
-          typeof response.total_pages === "number" ? response.total_pages : current;
+          typeof response.total_pages === "number"
+            ? Math.min(response.total_pages, MAX_PAGE)
+            : current;
         if (kept.length >= FILTERED_SEARCH_TARGET || current >= totalPages) break;
       }
-      result = parseCatalogPage({ ...payload, results: kept }, type, last);
+      // Every match of the pages read: "Show more" continues after them, so none may be left out.
+      result = parseCatalogPage({ ...payload, results: kept }, type, last, kept.length);
       result.items = sortCatalog(result.items, input.sort, kept);
     } else {
-      const today = new Date().toISOString().slice(0, 10);
       const params: Record<string, string> = {
         include_adult: "false",
         sort_by:
@@ -190,15 +212,15 @@ export class TmdbClient {
           input.year,
         );
       if (input.minScore !== undefined) params["vote_average.gte"] = String(input.minScore);
-      // Ratings from a handful of votes are noise; "newest" means already released.
+      // Ratings from a handful of votes are noise.
       if (input.minScore !== undefined || input.sort === "rated")
         params["vote_count.gte"] = String(
           input.sort === "rated" ? RATED_SORT_VOTES : MIN_FILTER_VOTES,
         );
-      if (input.sort === "newest")
+      if (releasedOnly)
         params[type === "MOVIE" ? "primary_release_date.lte" : "first_air_date.lte"] = today;
       result = parseCatalogPage(
-        await this.requestJson(`/discover/${mediaType}`, page, params),
+        await this.requestJson(`/discover/${mediaType}`, page, params, wait),
         type,
         page,
       );
@@ -225,7 +247,7 @@ export class TmdbClient {
         // Logos are language-tagged; "null" admits textless art when no English logo exists.
         include_image_language: "en,null",
       },
-      priority,
+      { priority },
     );
     const result = parseDetail(payload, type);
     this.detailCache.set(key, result);
@@ -459,7 +481,7 @@ export class TmdbClient {
     path: string,
     page?: number,
     query: Record<string, string> = {},
-    priority = false,
+    wait: RequestWait = {},
   ): Promise<unknown> {
     if (!this.accessToken) {
       throw new Error(
@@ -471,10 +493,10 @@ export class TmdbClient {
       ? [TMDB_API_URL, TMDB_FALLBACK_API_URL]
       : [TMDB_FALLBACK_API_URL, TMDB_API_URL];
     try {
-      return await this.requestFrom(first, path, page, query, priority);
+      return await this.requestFrom(first, path, page, query, wait);
     } catch (error) {
-      if (!isTransportFailure(error)) throw error;
-      const result = await this.requestFrom(second, path, page, query, priority).catch(() => {
+      if (wait.signal?.aborted || !isTransportFailure(error)) throw error;
+      const result = await this.requestFrom(second, path, page, query, wait).catch(() => {
         throw error;
       });
       this.preferFallbackUntil = usePrimaryFirst ? Date.now() + FALLBACK_PREFERENCE_MS : 0;
@@ -487,7 +509,7 @@ export class TmdbClient {
     path: string,
     page: number | undefined,
     query: Record<string, string>,
-    priority: boolean,
+    wait: RequestWait,
   ): Promise<unknown> {
     const url = new URL(path.replace(/^\/+/, ""), baseUrl);
     if (page !== undefined) url.searchParams.set("page", String(page));
@@ -497,7 +519,8 @@ export class TmdbClient {
       url,
       {
         dedupeKey: url.toString(),
-        gatePriority: priority,
+        gatePriority: wait.priority,
+        signal: wait.signal,
         headers: { Authorization: `Bearer ${this.accessToken}` },
         onResponse: (response, gate) => {
           if (response.status === 429 || response.status === 403) {
@@ -514,7 +537,8 @@ export class TmdbClient {
   }
 
   private assertPage(page: number): void {
-    if (!Number.isInteger(page) || page < 1 || page > 500) throw new Error("Invalid TMDB page.");
+    if (!Number.isInteger(page) || page < 1 || page > MAX_PAGE)
+      throw new Error("Invalid TMDB page.");
   }
 }
 
@@ -719,18 +743,27 @@ function sortCatalog(items: MoreCatalogItem[], sort: MoreSort, raw: unknown[]): 
   return [...items].sort((a, b) => (b.releaseDate ?? "").localeCompare(a.releaseDate ?? ""));
 }
 
-function parseCatalogPage(payload: unknown, type: MoreMediaType, page: number): MoreCatalogPage {
+function parseCatalogPage(
+  payload: unknown,
+  type: MoreMediaType,
+  page: number,
+  limit = PAGE_LIMIT,
+): MoreCatalogPage {
   if (!isRecord(payload) || !Array.isArray(payload.results))
     throw new Error("TMDB returned an invalid catalog response.");
   const items = payload.results.flatMap((item): MoreCatalogItem[] => {
     const normalized = parseCatalogItem(item, type);
     return normalized ? [normalized] : [];
   });
-  const totalPages = boundedInteger(payload.total_pages, page, 500);
+  // Broad filters report more pages than TMDB serves: stop at the last one it does.
+  const totalPages = Math.min(
+    boundedInteger(payload.total_pages, page, Number.MAX_SAFE_INTEGER),
+    MAX_PAGE,
+  );
   const totalResults = boundedInteger(payload.total_results, items.length, 100_000_000);
   return {
     pageInfo: { currentPage: page, totalPages, totalResults, hasNextPage: page < totalPages },
-    items: items.slice(0, PAGE_LIMIT),
+    items: items.slice(0, limit),
   };
 }
 

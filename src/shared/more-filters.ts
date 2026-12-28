@@ -96,6 +96,18 @@ export function moreTypesFor(filters: MoreBrowseFilters): MoreMediaType[] {
     : types;
 }
 
+/** The filters with another "Show" choice; a genre that type lacks goes, as its chip does. */
+export function withMoreType(
+  filters: MoreBrowseFilters,
+  type: MoreMediaType | undefined,
+): MoreBrowseFilters {
+  const next = { ...filters };
+  if (type) next.type = type;
+  else delete next.type;
+  if (next.genre && !moreTypesFor(next).length) delete next.genre;
+  return next;
+}
+
 /** Filters that narrow results; sort alone only reorders them. */
 export function moreFilterCount(filters: MoreBrowseFilters): number {
   return [filters.type, filters.genre, filters.language, filters.year, filters.minScore].filter(

@@ -1,6 +1,7 @@
 import { withTitleCopy } from "../title-copies";
 import type { AniListClient } from "../anilist";
 import type { AppDatabase } from "../database";
+import { cancellableRequests } from "../cancellable-requests";
 import { registerTrustedIpcHandler } from "../ipc";
 import { AniListUnavailableError, asUnavailable, isAniListUnavailable } from "../anilist/errors";
 import { applyEntryChanges, findEntry, summarize, type PendingEntryChange } from "../entry-changes";
@@ -126,18 +127,27 @@ export function registerTrackerDomain(
       return aniList.getPersonTitles(kind, id, type);
     },
   );
-  registerTrustedIpcHandler(trustedRendererOrigin, "anilist:browse", async (_event, input) => {
-    if (!aniList) throw new Error("AniList is not ready.");
-    const client = aniList;
-    if (snapshots && isTrendingRequest(input))
-      return snapshots.get({
-        // v2: copies saved before titles carried their country named every manhwa "Manga".
-        key: `anilist-trending:v2:${input.type}:${input.perPage ?? "default"}`,
-        load: () => client.browseMedia(input),
-        usable: isUsableAniListPage,
-      });
-    return aniList.browseMedia(input);
-  });
+  registerTrustedIpcHandler(
+    trustedRendererOrigin,
+    "anilist:browse",
+    async (_event, input, requestId) => {
+      if (!aniList) throw new Error("AniList is not ready.");
+      const client = aniList;
+      if (snapshots && isTrendingRequest(input))
+        return snapshots.get({
+          // v2: copies saved before titles carried their country named every manhwa "Manga".
+          key: `anilist-trending:v2:${input.type}:${input.perPage ?? "default"}`,
+          load: () => client.browseMedia(input),
+          usable: isUsableAniListPage,
+        });
+      // A search the viewer is waiting for: ahead of background loads, cancelled when replaced.
+      if (requestId)
+        return cancellableRequests.run(requestId, (signal) =>
+          client.browseMedia(input, { signal, priority: true }),
+        );
+      return client.browseMedia(input);
+    },
+  );
   registerTrustedIpcHandler(
     trustedRendererOrigin,
     "anilist:media-by-ids",

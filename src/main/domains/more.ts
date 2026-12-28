@@ -1,6 +1,7 @@
 import type { FieldSnapshots } from "../field-snapshots";
 import { isUsableMorePage } from "../home-fields";
 import type { AppDatabase } from "../database";
+import { cancellableRequests } from "../cancellable-requests";
 import { registerTrustedIpcHandler } from "../ipc";
 import type { MorePlayerFrameUserAgent } from "../more-player-frame-ua";
 import { buildMorePlayerUrl } from "../more-player-url";
@@ -42,11 +43,20 @@ export function registerMoreDomain(
         })
       : tmdb.getTrending(type, page),
   );
-  registerTrustedIpcHandler(trustedRendererOrigin, "more:browse", (_event, input) =>
-    tmdb.browse(input),
+  registerTrustedIpcHandler(trustedRendererOrigin, "more:browse", (_event, input, requestId) =>
+    requestId
+      ? cancellableRequests.run(requestId, (signal) =>
+          tmdb.browse(input, { signal, priority: true }),
+        )
+      : tmdb.browse(input),
   );
-  registerTrustedIpcHandler(trustedRendererOrigin, "more:search", (_event, query, type, page) =>
-    tmdb.search(query, type, page),
+  registerTrustedIpcHandler(
+    trustedRendererOrigin,
+    "more:search",
+    (_event, query, type, page, requestId) =>
+      cancellableRequests.run(requestId, (signal) =>
+        tmdb.search(query, type, page, { signal, priority: true }),
+      ),
   );
   registerTrustedIpcHandler(
     trustedRendererOrigin,
