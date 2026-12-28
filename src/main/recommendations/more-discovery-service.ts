@@ -3,6 +3,7 @@ import type { MoreCatalogItem, MoreMediaType } from "../../shared/contracts";
 import type {
   MoreDiscoveryFeed,
   MoreDiscoveryFeedback,
+  MoreDiscoveryImpression,
   MoreDiscoveryRow,
   MoreRecommendation,
 } from "../../shared/discovery";
@@ -39,7 +40,8 @@ import type { MoreDiscoveryStore } from "./stores/more-discovery-store";
 
 interface Dependencies {
   store: MoreDiscoveryStore;
-  history(): MoreHistoryEntry[];
+  /** Watching, lists and ratings; without `playback`, the same titles minus local playback. */
+  history(playback: boolean): MoreHistoryEntry[];
   /** Cached AniList taste (no requests); the cross-section prior. */
   aniListTaste(): HybridHistoryItem[];
   seed(id: number, type: MoreMediaType, signal?: AbortSignal): Promise<MoreRecommendationSeed>;
@@ -60,7 +62,7 @@ interface Dependencies {
   }) => { edges: RecommendationEdge[]; features: RecommendationItemFeatures[] } | undefined;
   /** Fetches more Simkl co-watched neighbours in the background. */
   warmCollaborative?: (refs: Array<{ type: MoreMediaType; tmdbId: number }>) => Promise<void>;
-  /** "Learn from my activity": playback behaviour beyond explicit choices counts. */
+  /** "Learn from my activity": off ignores local playback for taste, and measures nothing. */
   activitySignals?: () => boolean;
   /** Exact AniList ↔ TMDB links; absent means no cross-section identity. */
   links?: () => AnimeTmdbLinkIndex;
@@ -82,8 +84,8 @@ const IGNORED_WINDOW_MS = 30 * 86_400_000;
 const RETRIEVAL_CORPUS = 1_500;
 const RETRIEVAL_LIMIT = 40;
 const CALIBRATION = 0.3;
-/** Cards per rail counted as shown (what fits on screen at the default window size). */
-const SHOWN_PER_RAIL = 7;
+/** Recent feeds whose cards still accept feedback; the one on screen is always the newest. */
+const MAX_REQUESTS = 16;
 /** Film-series lookups per load; each is saved for a week. */
 const MAX_COLLECTION_FETCHES = 3;
 const COLLECTION_TTL_MS = 7 * 86_400_000;
@@ -124,14 +126,14 @@ const INTERESTED_AFFINITY = 0.5;
  */
 export class MoreDiscoveryService {
   private readonly now: () => number;
-  private pending?: Promise<MoreDiscoveryFeed>;
+  private readonly pending = new Map<boolean, Promise<MoreDiscoveryFeed>>();
   private trendingPool?: { items: RecommendationItemFeatures[]; expiresAt: number };
   private readonly languagePools = new Map<
     string,
     { items: RecommendationItemFeatures[]; expiresAt: number }
   >();
   private warming?: Promise<void>;
-  private readonly requests = new Map<string, { keys: Set<string>; expiresAt: number }>();
+  private readonly requests = new Map<string, Set<string>>();
   private tryNewPool?: MoreTryNewPool & { expiresAt: number };
 
   constructor(private readonly deps: Dependencies) {
@@ -139,29 +141,54 @@ export class MoreDiscoveryService {
   }
 
   getForYou(): Promise<MoreDiscoveryFeed> {
-    this.pending ??= this.load().finally(() => {
-      this.pending = undefined;
-    });
-    return this.pending;
+    // A load started before "Learn from my activity" changed never answers for the new setting.
+    const learning = this.learning();
+    const pending = this.pending.get(learning);
+    if (pending) return pending;
+    const load = this.load().finally(() => this.pending.delete(learning));
+    this.pending.set(learning, load);
+    return load;
+  }
+
+  private learning(): boolean {
+    return this.deps.activitySignals?.() ?? true;
+  }
+
+  /** A feed stays on screen for the whole session, so its feedback ID never expires by time. */
+  private remember(id: string, keys: Set<string>): void {
+    this.requests.set(id, keys);
+    if (this.requests.size > MAX_REQUESTS) this.requests.delete(this.requests.keys().next().value!);
   }
 
   /** Accepts feedback for a feed saved in an earlier session, as if it had just been loaded. */
   adopt(feed: MoreDiscoveryFeed): void {
     if (!feed.requestId) return;
     const key = (row: MoreRecommendation): string => `${row.item.type}:${row.item.id}`;
-    this.requests.set(feed.requestId, {
-      keys: new Set([...feed.items, ...(feed.rows ?? []).flatMap((row) => row.items)].map(key)),
-      expiresAt: this.now() + 60 * 60_000,
-    });
+    this.remember(
+      feed.requestId,
+      new Set([...feed.items, ...(feed.rows ?? []).flatMap((row) => row.items)].map(key)),
+    );
   }
 
   feedback(input: MoreDiscoveryFeedback): void {
-    const request = this.requests.get(input.requestId);
-    if (!request || request.expiresAt <= this.now())
-      throw new Error("Recommendations expired. Refresh For You.");
-    if (!request.keys.has(`${input.type}:${input.tmdbId}`))
-      throw new Error("This recommendation is no longer available. Refresh For You.");
+    this.requestedKey(input);
     this.deps.store.setDismissed(input.type, input.tmdbId, input.action === "dismiss", this.now());
+  }
+
+  /** Records a card the viewer saw, for the shown-but-ignored fade on later loads. */
+  impression(input: MoreDiscoveryImpression): void {
+    if (!this.learning()) return;
+    this.deps.store.recordShown([this.requestedKey(input)], this.now());
+  }
+
+  /** The item key of a title in a feed this service handed out. */
+  private requestedKey(input: MoreDiscoveryImpression): string {
+    const keys = this.requests.get(input.requestId);
+    if (!keys) throw new Error("Recommendations expired. Refresh For You.");
+    const key = `${input.type}:${input.tmdbId}`;
+    if (!keys.has(key))
+      throw new Error("This recommendation is no longer available. Refresh For You.");
+    return key;
   }
 
   /**
@@ -193,7 +220,7 @@ export class MoreDiscoveryService {
     );
     try {
       const feed = await this.loadWithinDeadline(controller.signal);
-      return { ...feed, sectionTitles: moreWatchedTitles(this.deps.history()) };
+      return { ...feed, sectionTitles: moreWatchedTitles(this.deps.history(this.learning())) };
     } finally {
       clearTimeout(timeout);
     }
@@ -204,13 +231,13 @@ export class MoreDiscoveryService {
    * affinity in [-1, 1].
    */
   private scoredHistory(now: number): Array<{ entry: MoreHistoryEntry; affinity: number }> {
-    const activity = this.deps.activitySignals?.() ?? true;
+    const activity = this.learning();
     const choices = new Map(
       (this.deps.feedback?.() ?? [])
         .filter((row) => row.type === "MOVIE" || row.type === "TV")
         .map((row) => [`${row.type}:${row.id}`, row]),
     );
-    const recorded = this.deps.history().map((entry) => {
+    const recorded = this.deps.history(activity).map((entry) => {
       const choice = choices.get(`${entry.type}:${entry.tmdbId}`);
       return choice
         ? { ...entry, feedback: choice.value === "interested" ? (1 as const) : (-1 as const) }
@@ -262,7 +289,7 @@ export class MoreDiscoveryService {
 
   private async loadWithinDeadline(signal: AbortSignal): Promise<MoreDiscoveryFeed> {
     const now = this.now();
-    const activity = this.deps.activitySignals?.() ?? true;
+    const activity = this.learning();
     const affinities = this.scoredHistory(now);
     const watched = affinities.map(({ entry }) => entry);
     const evidence = affinities.filter(({ affinity }) => affinity > 0);
@@ -482,7 +509,15 @@ export class MoreDiscoveryService {
     const today = new Date(now).toISOString().slice(0, 10);
     let collectionFetches = 0;
     const collections = new Set<number>();
+    // Films really seen; one only saved, marked or dismissed does not count.
+    const seen = new Set(
+      this.deps
+        .history(true)
+        .filter((entry) => isWatched(entry) || Boolean(entry.rating))
+        .map((entry) => `${entry.type}:${entry.tmdbId}`),
+    );
     for (const { entry } of evidence) {
+      if (!seen.has(`${entry.type}:${entry.tmdbId}`)) continue;
       const collectionId = features.get(`${entry.type}:${entry.tmdbId}`)?.collectionId;
       if (!collectionId || collections.has(collectionId) || !this.deps.collection) continue;
       collections.add(collectionId);
@@ -502,11 +537,12 @@ export class MoreDiscoveryService {
         .filter((part) => part.releaseDate && part.releaseDate <= today)
         .sort((a, b) => a.releaseDate!.localeCompare(b.releaseDate!));
       const lastWatched = parts.reduce(
-        (latest, part, index) => (excluded.has(itemKey(part)) ? index : latest),
+        (latest, part, index) => (seen.has(itemKey(part)) ? index : latest),
         -1,
       );
-      const next = parts.slice(lastWatched + 1).find((part) => !excluded.has(itemKey(part)));
-      if (next && lastWatched >= 0) continuationItems.push(next);
+      // Only the very next film: when it is saved or dismissed, a later one would skip it.
+      const next = lastWatched >= 0 ? parts[lastWatched + 1] : undefined;
+      if (next && !excluded.has(itemKey(next))) continuationItems.push(next);
     }
     // Taste retrieval over the local cache: candidates no edge, list or pool reached.
     const retrieved = tasteRetrieval(
@@ -569,22 +605,10 @@ export class MoreDiscoveryService {
     const tryNew = await this.tryNewRow(history, shown, allowed, now, Boolean(message));
     if (!message && later.length) void this.warm(later.map(({ entry }) => entry));
     const items = picks.map(toRecommendation);
-    // What this load put on screen, for the shown-but-ignored fade on later loads.
-    this.deps.store.recordShown(
-      [
-        picks,
-        continuationRow,
-        ...rows.map((row) => row.items),
-        themeRow?.items ?? [],
-        (pairRow?.items ?? []).map((entry) => entry.pick),
-      ].flatMap((list) => list.slice(0, SHOWN_PER_RAIL).map((pick) => itemKey(pick.features))),
-      now,
-    );
     const requestId = randomUUID();
-    for (const [id, request] of this.requests)
-      if (request.expiresAt <= now) this.requests.delete(id);
-    this.requests.set(requestId, {
-      keys: new Set([
+    this.remember(
+      requestId,
+      new Set([
         ...picks.map((pick) => itemKey(pick.features)),
         ...rows.flatMap((row) => row.items.map((pick) => itemKey(pick.features))),
         ...continuationRow.map((pick) => itemKey(pick.features)),
@@ -592,9 +616,7 @@ export class MoreDiscoveryService {
         ...(pairRow?.items ?? []).map((entry) => itemKey(entry.pick.features)),
         ...(tryNew?.items ?? []).map((row) => `${row.item.type}:${row.item.id}`),
       ]),
-      expiresAt: now + 60 * 60_000,
-    });
-    if (this.requests.size > 16) this.requests.delete(this.requests.keys().next().value!);
+    );
     return {
       status: message && !items.length ? "unavailable" : "ready",
       basis: personal ? "more" : "anime-taste",
@@ -827,16 +849,16 @@ function providerMessage(reason: unknown, fallback: string): string {
   return fallback;
 }
 
-/** Movies and shows actually watched: finished, marked completed, or past the first quarter. */
+/** Really watched: finished, marked completed, or past the first quarter. */
+export function isWatched(entry: MoreHistoryEntry): boolean {
+  return (
+    entry.finishedEpisodes > 0 ||
+    entry.maxRatio >= STARTED_RATIO ||
+    entry.trackerStatus === "completed"
+  );
+}
+
+/** How many movies and shows were actually watched. */
 export function moreWatchedTitles(history: MoreHistoryEntry[]): number {
-  return new Set(
-    history
-      .filter(
-        (entry) =>
-          entry.finishedEpisodes > 0 ||
-          entry.maxRatio >= 0.25 ||
-          entry.trackerStatus === "completed",
-      )
-      .map((entry) => `${entry.type}:${entry.tmdbId}`),
-  ).size;
+  return new Set(history.filter(isWatched).map((entry) => `${entry.type}:${entry.tmdbId}`)).size;
 }

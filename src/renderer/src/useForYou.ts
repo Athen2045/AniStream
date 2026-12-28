@@ -10,6 +10,7 @@ import {
   forYouUndoQuery,
   withoutForYouTitle,
 } from "./for-you-queries";
+import { dropHeroTitle } from "./hero-picks";
 import { friendlyRemoteError } from "./remote-error";
 
 export interface ForYou {
@@ -70,6 +71,7 @@ export function useForYou(type: AniListMediaType, viewer: string, enabled: boole
         (current) => current && withoutForYouTitle(current, input.anilistId),
         { updatedAt: loadedAt },
       );
+      dropHeroTitle({ type, id: input.anilistId });
       const offer: DiscoveryFeedback = { ...input, action: "undo" };
       queryClient.setQueryData(undoKey, () => offer);
     },

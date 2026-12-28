@@ -203,39 +203,6 @@ body::-webkit-scrollbar {
   margin-top: 32px;
   border-top: 1px solid var(--line);
 }
-.entry-editor-backdrop {
-  z-index: 600;
-  padding: 24px;
-  background: rgb(0 0 0 / 0.7);
-}
-.entry-editor {
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
-  background: var(--surface-panel);
-  border-radius: var(--r-card);
-}
-.entry-editor-fields {
-  margin: 0;
-  border: 0;
-  padding: 24px;
-  min-width: 0;
-}
-.entry-editor-header > img,
-.entry-editor-header > .cover-image-fallback {
-  width: 48px;
-  height: 68px;
-  border-radius: 4px;
-  flex: 0 0 auto;
-}
-.entry-editor .error-banner {
-  margin: 0 24px 16px;
-}
-.editor-actions {
-  gap: 12px;
-}
-.editor-actions .delete-button {
-  margin-right: auto;
-}
 .catalog-search {
   padding: 0;
   background: transparent;
@@ -317,19 +284,6 @@ html[data-platform="win32"] .catalog-content {
   border-radius: 50%;
   object-fit: cover;
 }
-.editor-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-}
-.entry-editor .editor-actions button {
-  flex: 0 0 auto;
-  width: auto;
-  min-height: 40px;
-  font-size: 13px;
-  padding: 10px 16px;
-}
-
 .media-rail .rail-heading {
   padding-right: 0;
 }

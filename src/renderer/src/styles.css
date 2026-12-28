@@ -2184,29 +2184,13 @@ html[data-platform="win32"] .catalog-content {
 }
 
 .primary-button,
-.save-button {
-  border-radius: 5px;
-  background: var(--primary);
-  color: var(--on-primary);
-  cursor: pointer;
-  font-weight: 600;
-}
-
 .primary-button {
   width: 100%;
   padding: 15px 22px;
 }
 
 .primary-button:hover,
-.save-button:hover {
-  background: var(--primary-hover);
-}
 .primary-button:disabled,
-.save-button:disabled {
-  cursor: wait;
-  opacity: 0.6;
-}
-
 .profile-connect-app-icon {
   display: block;
   width: 64px;
@@ -2389,139 +2373,6 @@ html[data-platform="win32"] .catalog-content {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   gap: 16px;
-}
-
-.delete-button {
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: rgb(216 207 255 / 0.045);
-  cursor: pointer;
-}
-
-.delete-button {
-  color: var(--error);
-}
-
-.entry-editor-backdrop {
-  position: fixed;
-  z-index: 500;
-  inset: 0;
-  display: grid;
-  padding: 72px 24px 24px;
-  place-items: center;
-  background: rgb(3 3 11 / 0.68);
-  backdrop-filter: blur(12px);
-}
-
-.entry-editor {
-  display: grid;
-  gap: 20px;
-  width: min(520px, calc(100vw - 48px));
-  max-height: calc(100vh - 112px);
-  padding: 20px;
-  overflow-y: auto;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-card);
-  background: var(--surface-overlay);
-  box-shadow: 0 30px 90px var(--shadow-deep);
-}
-
-.entry-editor-header {
-  display: grid;
-  grid-template-columns: 54px minmax(0, 1fr) auto;
-  gap: 13px;
-  align-items: center;
-}
-
-.entry-editor-header img {
-  width: 54px;
-  height: 72px;
-  border-radius: 6px;
-  object-fit: cover;
-}
-
-.entry-editor-header span {
-  color: var(--highlight-lavender);
-  font-size: 0.64rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-.entry-editor-header h2 {
-  margin: 4px 0 0;
-  font-size: 1.1rem;
-  line-height: 1.25;
-}
-
-.entry-editor-header button {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border-radius: var(--r-chip);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.entry-editor-header button:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
-.entry-editor-fields {
-  display: grid;
-  gap: 13px;
-}
-
-.entry-editor label {
-  display: grid;
-  gap: 5px;
-  color: var(--muted);
-  font-size: 0.67rem;
-}
-
-.entry-editor input,
-.entry-editor textarea,
-.entry-editor .ui-select {
-  width: 100%;
-  padding: 9px 10px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  outline: none;
-  background: var(--surface-input);
-  color: var(--text);
-  resize: vertical;
-}
-
-.editor-row,
-.editor-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.save-button,
-.delete-button {
-  padding: 10px;
-  border-radius: var(--r-chip);
-  font-size: 0.72rem;
-  cursor: pointer;
-}
-
-.save-button {
-  background: var(--primary);
-  color: var(--on-primary);
-  font-weight: 600;
-}
-
-.save-button:hover {
-  background: var(--primary-hover);
-}
-
-.save-button:disabled {
-  cursor: default;
-  opacity: 0.58;
 }
 
 .empty-state {

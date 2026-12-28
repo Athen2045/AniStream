@@ -6,6 +6,7 @@ import { ContentCarousel } from "./ContentCarousel";
 import { RailHoverActions } from "./RailHoverActions";
 import { CoverImage } from "./CoverImage";
 import type { ViewerAccess } from "./viewer-access";
+import { useSeen } from "./useSeen";
 import type { ForYou } from "./useForYou";
 import { mediaKindLabel } from "./format-label";
 import { friendlyRemoteError } from "./remote-error";
@@ -222,38 +223,7 @@ function DiscoveryCard({
     genres: [],
     siteUrl: `https://anilist.co/${item.mediaType === "ANIME" ? "anime" : "manga"}/${item.anilistId}`,
   };
-  const card = useRef<HTMLElement>(null);
-  const callback = useRef(onVisible);
-  useEffect(() => {
-    callback.current = onVisible;
-  }, [onVisible]);
-  useEffect(() => {
-    let visible = false;
-    let recorded = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const schedule = (): void => {
-      clearTimeout(timer);
-      if (!recorded && visible && document.visibilityState === "visible")
-        timer = setTimeout(() => {
-          recorded = true;
-          callback.current();
-        }, 500);
-    };
-    const observer = new IntersectionObserver(
-      (entries) => {
-        visible = entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.6);
-        schedule();
-      },
-      { threshold: 0.6 },
-    );
-    if (card.current) observer.observe(card.current);
-    document.addEventListener("visibilitychange", schedule);
-    return () => {
-      clearTimeout(timer);
-      observer.disconnect();
-      document.removeEventListener("visibilitychange", schedule);
-    };
-  }, []);
+  const card = useSeen<HTMLElement>(onVisible);
   return (
     <article ref={card} className="rail-card for-you-card">
       <span className="rail-art">

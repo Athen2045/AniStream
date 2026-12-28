@@ -78,9 +78,13 @@ export interface MoreDiscoveryFeed {
   sectionTitles?: number;
 }
 
-export interface MoreDiscoveryFeedback {
+/** One Movies & TV For You card the viewer saw. */
+export interface MoreDiscoveryImpression {
   requestId: string;
   type: MoreMediaType;
   tmdbId: number;
+}
+
+export interface MoreDiscoveryFeedback extends MoreDiscoveryImpression {
   action: "dismiss" | "undo";
 }

@@ -268,7 +268,7 @@ export async function stubMember(app: ElectronApplication): Promise<void> {
       },
     }));
     // The newest entry: scored, and three aired episodes behind.
-    Object.assign(entries[0]!, { score: 8 });
+    Object.assign(entries[0]!, { score: 8.2 });
     Object.assign(entries[0]!.media, {
       nextAiringEpisode: { episode: 5, airingAt: Math.floor(Date.now() / 1_000) + 86_400 },
     });
@@ -288,7 +288,8 @@ export async function stubMember(app: ElectronApplication): Promise<void> {
                 ...entries[0]!.media,
                 id: 7_200_001,
                 type: "MANGA",
-                title: "Fixture Manhwa",
+                // Too long for two lines anywhere.
+                title: `Fixture Manhwa ${"With a Very Long Title ".repeat(8).trim()}`,
                 format: "MANGA",
                 countryOfOrigin: "KR",
                 totalProgress: undefined,
@@ -304,7 +305,22 @@ export async function stubMember(app: ElectronApplication): Promise<void> {
     ipcMain.handle("anilist:auth-state", () => ({ status: "signed-in", profile }));
     ipcMain.handle("anilist:dashboard", () => dashboard);
     ipcMain.handle("anilist:cached-dashboard", () => dashboard);
+    // Library changes are only noted, for `memberChanges`.
+    const changes: unknown[] = [];
+    Object.assign(globalThis, { memberChanges: changes });
+    for (const channel of ["anilist:update-entry", "anilist:delete-entry"]) {
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, (_event, input: unknown) => {
+        changes.push(input);
+        return { id: 1, status: "CURRENT", score: 0, progress: 0, queued: false };
+      });
+    }
   }, FIXTURE_MEMBER);
+}
+
+/** What the window asked AniList to change for `stubMember`: saved entries, or the id of a removed one. */
+export function memberChanges(app: ElectronApplication): Promise<unknown[]> {
+  return app.evaluate(() => (globalThis as { memberChanges?: unknown[] }).memberChanges ?? []);
 }
 
 /** A `launchApp({ setup })` step: a connected fixture Simkl account with two movies and a show. */

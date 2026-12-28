@@ -34,12 +34,14 @@ export function MorePosterCard({
   actions,
   caption,
   onDismiss,
+  onSeen,
 }: {
   item: MoreCatalogItem;
   rank?: number;
   actions: MoreCardActions;
   caption?: string;
   onDismiss?: () => void;
+  onSeen?: () => void;
 }): React.JSX.Element {
   return (
     <HoverPoster
@@ -63,6 +65,7 @@ export function MorePosterCard({
       }
       caption={caption}
       onDismiss={onDismiss}
+      onSeen={onSeen}
     />
   );
 }

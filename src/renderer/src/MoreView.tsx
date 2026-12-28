@@ -628,11 +628,13 @@ function MoreForYouRails({
   if (feed?.status === "learning" && !state.error) return slotsOnly;
   const poster = (entry: MoreRecommendation, inRow: boolean): React.JSX.Element => (
     <MorePosterCard
-      key={moreKey(entry.item)}
+      // A new feed counts its cards as seen again.
+      key={`${feed?.requestId}:${moreKey(entry.item)}`}
       item={entry.item}
       actions={actions}
       caption={moreReason(entry, inRow)}
       onDismiss={() => state.dismiss(entry)}
+      onSeen={() => state.visible(entry)}
     />
   );
   return (

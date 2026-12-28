@@ -1,4 +1,5 @@
 import type { BackgroundPreferences } from "../../shared/background";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
   Database,
@@ -21,6 +22,7 @@ import {
 } from "react";
 import type { PersonalizationSettings, SimklStatus } from "../../shared/contracts";
 import type { TasteMap } from "../../shared/taste-map";
+import { resetForYou } from "./for-you-cache";
 import { jumpPageTo } from "./page-scroll";
 import { folderTail } from "./platform";
 import { cachedArtworkUrl } from "../../shared/artwork";
@@ -847,6 +849,7 @@ function ProfileLookCard({ access }: { access: ViewerAccess }): React.JSX.Elemen
  * or list) to personalize For You. Off stops collecting and deletes the measurements.
  */
 function ActivitySignalsRow(): React.JSX.Element {
+  const queryClient = useQueryClient();
   const [settings, setSettings] = useState<PersonalizationSettings>();
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -866,8 +869,8 @@ function ActivitySignalsRow(): React.JSX.Element {
       <div className="set-text">
         <strong>Learn from my activity</strong>
         <span>
-          Uses what you start, finish, skip and mark here to improve For You. Off deletes what was
-          measured.{error ? ` ${error}` : ""}
+          Uses what you watch, read and skip here to improve For You. Off uses only your lists,
+          ratings and choices, and deletes what was measured.{error ? ` ${error}` : ""}
         </span>
         {timing.length ? (
           <ul className="set-stats" aria-label="Typical time to play">
@@ -888,7 +891,10 @@ function ActivitySignalsRow(): React.JSX.Element {
           setError(undefined);
           void window.anistream
             .setActivitySignals(on)
-            .then(setSettings)
+            .then((next) => {
+              setSettings(next);
+              void resetForYou(queryClient);
+            })
             .catch(() => setError("The setting could not be saved."));
         }}
       />

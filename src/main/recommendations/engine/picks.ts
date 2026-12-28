@@ -112,7 +112,9 @@ function explorationPick(scored: HybridScored[], picked: HybridScored[]): Hybrid
   for (const row of scored) {
     if (taken.has(itemKey(row.features)) || row.content > median) continue;
     if ((row.features.averageScore ?? 0) < EXPLORE_MIN_SCORE) continue;
-    const value = 0.6 * qualityPrior(row.features) + 0.4 * popularityPrior(row.features);
+    // The fade lets the slot rotate once its title has been ignored for a few days.
+    const value =
+      (0.6 * qualityPrior(row.features) + 0.4 * popularityPrior(row.features)) * (row.fade ?? 1);
     if (value > bestValue) {
       best = row;
       bestValue = value;

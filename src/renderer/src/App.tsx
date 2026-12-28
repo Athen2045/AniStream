@@ -273,12 +273,10 @@ function AppContent(): React.JSX.Element {
     await access.updateEntry(input);
   }
 
-  async function deleteEntry(entry: AniListEntry): Promise<boolean> {
-    if (!window.confirm(`Remove “${entry.media.title}” from your AniList?`)) return false;
+  async function deleteEntry(entry: AniListEntry): Promise<void> {
     const access = viewerSession.getSnapshot().access;
     if (access.kind !== "member") throw new Error("Connect AniList to manage your library.");
     await access.removeFromLibrary(entry);
-    return true;
   }
 
   async function manageLibrary(media: AniListCatalogMedia): Promise<void> {

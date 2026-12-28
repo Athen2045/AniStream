@@ -44,6 +44,8 @@ export class FieldSnapshots {
   private readonly pending = new Map<string, Promise<unknown>>();
   private readonly queue: Array<{ key: string; run: () => Promise<void> }> = [];
   private readonly queued = new Set<string>();
+  /** Every edit made this session, so a load already running when one is made gets it too. */
+  private readonly edits = new Map<string, Array<(value: unknown) => unknown>>();
   private readonly now: () => number;
   private readonly startAt: number;
   private draining = false;
@@ -75,6 +77,7 @@ export class FieldSnapshots {
    */
   update(unscopedKey: string, change: (value: unknown) => unknown): void {
     const key = this.scoped(unscopedKey);
+    this.edits.set(key, [...(this.edits.get(key) ?? []), change]);
     if (this.session.has(key)) this.session.set(key, change(this.session.get(key)));
     try {
       const store = this.options.store();
@@ -108,7 +111,7 @@ export class FieldSnapshots {
   private loadLive<T>(field: SnapshotField<T>): Promise<T> {
     const existing = this.pending.get(field.key);
     if (existing) return existing as Promise<T>;
-    const request = field.load().then((value) => {
+    const request = this.load(field).then((value) => {
       // Unusable answers (empty, degraded) are returned but never pinned, so the next view retries.
       // One background retry later this session can still save a good copy for the next launch
       // (AniList intermittently answers Manga Trending with an empty page).
@@ -124,6 +127,14 @@ export class FieldSnapshots {
     };
     void request.then(clear, clear);
     return request;
+  }
+
+  /** Loads a field and applies the edits made while it was loading. */
+  private async load<T>(field: SnapshotField<T>): Promise<T> {
+    const before = this.edits.get(field.key)?.length ?? 0;
+    const value = await field.load();
+    const missed = this.edits.get(field.key)?.slice(before) ?? [];
+    return missed.reduce<unknown>((current, change) => change(current), value) as T;
   }
 
   private readSaved<T>(field: SnapshotField<T>): T | undefined {
@@ -150,7 +161,7 @@ export class FieldSnapshots {
     this.queue.push({
       key: field.key,
       run: async () => {
-        const value = await field.load();
+        const value = await this.load(field);
         if (field.usable(value)) this.save(field.key, value);
       },
     });

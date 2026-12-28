@@ -10,6 +10,7 @@ import type {
   DiscoveryImpressionInput,
   MoreDiscoveryFeed,
   MoreDiscoveryFeedback,
+  MoreDiscoveryImpression,
 } from "./discovery";
 
 export type WindowControlAction = "minimize" | "toggle-maximize" | "close";
@@ -1068,6 +1069,7 @@ export interface AniStreamBridge {
   recordDiscoveryImpressions(input: DiscoveryImpressionInput): Promise<void>;
   getMoreForYou(fresh?: boolean): Promise<MoreDiscoveryFeed>;
   recordMoreDiscoveryFeedback(input: MoreDiscoveryFeedback): Promise<void>;
+  recordMoreDiscoveryImpression(input: MoreDiscoveryImpression): Promise<void>;
   onActivityChanged(callback: () => void): () => void;
   getPersonalAnimeUpdates(mediaIds: number[]): Promise<PersonalAiringUpdate[]>;
   recordActivity(input: RecordActivityInput): Promise<LocalActivity>;

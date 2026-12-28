@@ -29,6 +29,8 @@ export interface DiscoveryStore {
     position: number,
     now: number,
   ): void;
+  /** Deletes every record of which titles were shown or opened; "Not interested" stays. */
+  forgetShown(): void;
 }
 
 // Seeds with edges plus their neighbors: about 1–2 KB per row, so the cache stays a few MB.
@@ -176,6 +178,13 @@ export function createDiscoveryStore(db: Database.Database): DiscoveryStore {
         db.prepare(
           "DELETE FROM discovery_feedback_v1 WHERE owner=? AND media_id NOT IN (SELECT media_id FROM discovery_feedback_v1 WHERE owner=? ORDER BY updated_at DESC LIMIT 500)",
         ).run(owner, owner);
+      })();
+    },
+    forgetShown() {
+      db.transaction(() => {
+        db.prepare("DELETE FROM discovery_impressions_v1").run();
+        db.prepare("DELETE FROM discovery_feedback_v1 WHERE dismissed=0").run();
+        db.prepare("UPDATE discovery_feedback_v1 SET explored_at=NULL").run();
       })();
     },
     impression(owner, requestId, item, position, now) {

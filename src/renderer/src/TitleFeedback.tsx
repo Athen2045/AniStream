@@ -1,6 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { ThumbsDown, ThumbsUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { TitleFeedbackRef, TitleFeedbackValue } from "../../shared/contracts";
+import { dropForYouTitle } from "./for-you-cache";
 
 /**
  * "Interested" / "Not interested" thumbs for a title page. A choice shapes For You in that section
@@ -21,6 +23,7 @@ export function TitleFeedback({
   const [value, setValue] = useState<TitleFeedbackValue>(null);
   const [error, setError] = useState(false);
   const { type, id } = target;
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     let active = true;
@@ -38,10 +41,15 @@ export function TitleFeedback({
     const previous = value;
     setValue(updated);
     setError(false);
-    void window.anistream.setTitleFeedback({ type, id }, updated).catch(() => {
-      setValue(previous);
-      setError(true);
-    });
+    void window.anistream
+      .setTitleFeedback({ type, id }, updated)
+      .then(() => {
+        if (updated === "not-interested") dropForYouTitle(queryClient, { type, id });
+      })
+      .catch(() => {
+        setValue(previous);
+        setError(true);
+      });
   };
 
   return (

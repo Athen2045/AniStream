@@ -8,10 +8,12 @@ export interface MoreDiscoveryStore {
   features(keys: string[]): RecommendationItemFeatures[];
   /** The most recently saved feature rows (the local corpus for taste retrieval). */
   cachedFeatures(limit: number): RecommendationItemFeatures[];
-  /** Records the For You titles a load put on screen (first cards of each rail), once a day. */
+  /** Records For You titles whose cards the viewer saw, once a day. */
   recordShown(keys: string[], now: number): void;
   /** Opening a title's page resets its ignored count. */
   markOpened(key: string): void;
+  /** Deletes every record of which titles were shown. */
+  forgetShown(): void;
   /** Days each title was shown since `since` without its page being opened. */
   ignoredDays(since: number): Map<string, number>;
   /** The films of a TMDB collection saved at or after `since`, if any. */
@@ -101,6 +103,9 @@ export function createMoreDiscoveryStore(db: Database.Database): MoreDiscoverySt
     },
     markOpened(key) {
       db.prepare("DELETE FROM more_discovery_shown_v1 WHERE item_key=?").run(key);
+    },
+    forgetShown() {
+      db.prepare("DELETE FROM more_discovery_shown_v1").run();
     },
     ignoredDays(since) {
       const rows = db

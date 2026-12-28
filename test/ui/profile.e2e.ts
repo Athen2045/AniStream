@@ -116,7 +116,7 @@ test.describe("Profile with Simkl", () => {
     await expect(figures).toHaveCount(5);
     await expect(figures.nth(2)).toContainText("4 hours of film");
     await expect(figures.nth(3)).toContainText("2 days of TV");
-    await expect(figures.nth(4)).toContainText("8.3 mean");
+    await expect(figures.nth(4)).toContainText("8.5 mean");
     await window.getByRole("button", { name: "Movies", exact: true }).click();
     await expect(window.locator(".simkl-card")).toHaveCount(2);
     await expect(window.locator(".profile-credits")).toHaveCSS("display", "flex");

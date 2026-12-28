@@ -99,6 +99,7 @@ import type {
   DiscoveryImpressionInput,
   MoreDiscoveryFeed,
   MoreDiscoveryFeedback,
+  MoreDiscoveryImpression,
 } from "./discovery";
 
 /**
@@ -305,6 +306,7 @@ export interface IpcInvokeChannelMap {
   "discovery:impressions": { args: [input: DiscoveryImpressionInput]; result: void };
   "more:for-you": { args: [fresh?: boolean]; result: MoreDiscoveryFeed };
   "more:for-you-feedback": { args: [input: MoreDiscoveryFeedback]; result: void };
+  "more:for-you-impression": { args: [input: MoreDiscoveryImpression]; result: void };
   "simkl:status": { args: []; result: SimklStatus };
   "simkl:connect": { args: []; result: void };
   "simkl:cancel": { args: []; result: void };
