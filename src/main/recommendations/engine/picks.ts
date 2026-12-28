@@ -94,6 +94,7 @@ export function toAniListResult(pick: HybridPick): RecommendationResult {
     malId: features.malId,
     title: features.normalizedTitle,
     coverUrl: features.coverUrl,
+    origin: features.origin,
     score: pick.score,
     reasonCodes: pick.reasonCodes,
     relatedTo: pick.seed?.anilistId,

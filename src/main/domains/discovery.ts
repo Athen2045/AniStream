@@ -84,7 +84,7 @@ export function registerDiscoveryDomain(
     if (!snapshots || !viewer) return load();
     return snapshots.get(
       {
-        key: `for-you:${viewer}:${type}`,
+        key: `for-you:v2:${viewer}:${type}`,
         load,
         usable: isUsableDiscoveryFeed,
         adopt: (feed) => service.adopt(feed),
@@ -96,7 +96,7 @@ export function registerDiscoveryDomain(
     service.feedback(input);
     if (input.action !== "dismiss" || !snapshots) return;
     for (const type of ["ANIME", "MANGA"] as const)
-      snapshots.update(`for-you:${owner()}:${type}`, (value) =>
+      snapshots.update(`for-you:v2:${owner()}:${type}`, (value) =>
         withoutDiscoveryTitle(value, input.anilistId),
       );
   });
@@ -192,8 +192,8 @@ export function registerDiscoveryDomain(
     // Saved feeds may hold newly hidden titles; the next view rebuilds them.
     const viewer = owner();
     for (const key of [
-      `for-you:${viewer}:ANIME`,
-      `for-you:${viewer}:MANGA`,
+      `for-you:v2:${viewer}:ANIME`,
+      `for-you:v2:${viewer}:MANGA`,
       `more-for-you:${viewer}`,
     ])
       snapshots?.forget(key);

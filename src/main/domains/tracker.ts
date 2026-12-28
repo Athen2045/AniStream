@@ -131,7 +131,8 @@ export function registerTrackerDomain(
     const client = aniList;
     if (snapshots && isTrendingRequest(input))
       return snapshots.get({
-        key: `anilist-trending:${input.type}:${input.perPage ?? "default"}`,
+        // v2: copies saved before titles carried their country named every manhwa "Manga".
+        key: `anilist-trending:v2:${input.type}:${input.perPage ?? "default"}`,
         load: () => client.browseMedia(input),
         usable: isUsableAniListPage,
       });

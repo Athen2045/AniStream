@@ -7,6 +7,7 @@ import { RailHoverActions } from "./RailHoverActions";
 import { CoverImage } from "./CoverImage";
 import type { ViewerAccess } from "./viewer-access";
 import type { ForYou } from "./useForYou";
+import { mediaKindLabel } from "./format-label";
 import { friendlyRemoteError } from "./remote-error";
 import { arrangeFeed, type FeedSlot } from "./feed-layout";
 
@@ -292,7 +293,11 @@ function DiscoveryCard({
             }
           />
         ) : null}
-        <span className="rail-badge">{item.mediaType === "ANIME" ? "Anime" : "Manga"}</span>
+        <span className="rail-badge">
+          {item.mediaType === "ANIME"
+            ? "Anime"
+            : mediaKindLabel({ format: "MANGA", countryOfOrigin: item.origin })}
+        </span>
         <button
           className="for-you-dismiss"
           type="button"

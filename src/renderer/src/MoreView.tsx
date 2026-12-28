@@ -11,6 +11,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { PresenceBoundary } from "./PresenceBoundary";
 import { arrangeFeed, type FeedSlot } from "./feed-layout";
 import type {
   MoreCatalogItem,
@@ -348,8 +349,8 @@ export function MoreView({
             <button
               className="more-back more-back--arrow"
               type="button"
-              aria-label="Back to More"
-              title="Back to More"
+              aria-label="Back to Movies & TV"
+              title="Back to Movies & TV"
               onClick={() => chooseFilter("ALL")}
             >
               <ArrowLeft size={18} aria-hidden="true" />
@@ -369,7 +370,7 @@ export function MoreView({
           <section className="more-empty-state" aria-live="polite">
             <KeyRound size={28} aria-hidden="true" />
             <p className="catalog-kicker">TMDB setup required</p>
-            <h2>Connect the More catalog</h2>
+            <h2>Connect Movies &amp; TV</h2>
             <p>
               Add <code>ANISTREAM_TMDB_ACCESS_TOKEN</code> to the main-process <code>.env</code>{" "}
               file, then restart AniStream to load movies and shows.
@@ -387,177 +388,179 @@ export function MoreView({
             animate={{ opacity: 1, y: 0, transition: { duration: 0.32, ease: motionEase } }}
             exit={reducedMotion ? undefined : { opacity: 0, y: -6, transition: { duration: 0.14 } }}
           >
-            {filter === "LIST" ? (
-              <section className="more-section" aria-label={WATCH_LIST}>
-                <div className="more-section-head">
-                  <h2>{WATCH_LIST}</h2>
-                  <span className="more-count">
-                    {library.watchlist.length} title{library.watchlist.length === 1 ? "" : "s"}
-                  </span>
-                </div>
-                {library.watchlist.length ? (
-                  <PosterGrid items={library.watchlist} actions={actions} />
-                ) : (
-                  <section className="more-empty-state">
-                    <Bookmark size={28} aria-hidden="true" />
-                    <h2>Your list is empty</h2>
-                    <p>
-                      Use + on any movie or show to keep it here. Your watch list stays on this
-                      device.
-                    </p>
-                  </section>
-                )}
-              </section>
-            ) : (
-              <>
-                {filter === "ALL" && continueWatching.length ? (
-                  <section className="more-section more-rail" aria-label="Continue watching">
-                    <div className="more-section-head rail-heading">
-                      <h2>Continue watching</h2>
-                    </div>
-                    <ContentCarousel label="Continue watching">
-                      {continueWatching.map((entry) => (
-                        <MoreContinueCard
-                          key={moreKey(entry.item)}
-                          entry={entry}
-                          actions={actions}
-                        />
-                      ))}
-                    </ContentCarousel>
-                  </section>
-                ) : null}
-                {gridType ? (
-                  <section
-                    className="more-section"
-                    aria-label={`Trending ${gridType === "MOVIE" ? "movies" : "shows"}`}
-                  >
-                    <div className="more-section-head">
-                      <h2>{gridTitle}</h2>
-                    </div>
-                    {gridError ? <p className="error-banner">{gridError}</p> : null}
-                    {gridSource ? (
-                      <PosterGrid
-                        items={gridSource.items}
-                        actions={actions}
-                        rankOffset={(gridPage - 1) * 20}
-                      />
-                    ) : (
-                      <p className="more-search-status" role="status">
-                        Loading…
+            <PresenceBoundary>
+              {filter === "LIST" ? (
+                <section className="more-section" aria-label={WATCH_LIST}>
+                  <div className="more-section-head">
+                    <h2>{WATCH_LIST}</h2>
+                    <span className="more-count">
+                      {library.watchlist.length} title{library.watchlist.length === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                  {library.watchlist.length ? (
+                    <PosterGrid items={library.watchlist} actions={actions} />
+                  ) : (
+                    <section className="more-empty-state">
+                      <Bookmark size={28} aria-hidden="true" />
+                      <h2>Your list is empty</h2>
+                      <p>
+                        Use + on any movie or show to keep it here. Your watch list stays on this
+                        device.
                       </p>
-                    )}
-                    {gridSource ? (
-                      <Pagination
-                        label={`Trending ${gridType === "MOVIE" ? "movies" : "shows"} pages`}
-                        page={gridPage}
-                        totalPages={gridSource.pageInfo.totalPages}
-                        hasNextPage={gridSource.pageInfo.hasNextPage}
-                        onPageChange={(next) => {
-                          setGridPage(next);
-                          window.scrollTo({ top: 0, behavior: "instant" });
-                        }}
-                      />
-                    ) : null}
-                  </section>
-                ) : (
-                  <>
-                    {(() => {
-                      const watchList = library.watchlist.length ? (
-                        <PosterRail
-                          title={WATCH_LIST}
-                          items={library.watchlist}
-                          actions={actions}
-                          onViewAll={() => chooseFilter("LIST")}
-                        />
-                      ) : null;
-                      const movies = trendingMovies.items.length ? (
-                        <PosterRail
-                          title={trendingMovies.title}
-                          items={trendingMovies.items}
-                          actions={actions}
-                          onViewAll={() => chooseFilter("MOVIE")}
-                        />
-                      ) : null;
-                      const shows = trendingShows.items.length ? (
-                        <PosterRail
-                          title={trendingShows.title}
-                          items={trendingShows.items}
-                          actions={actions}
-                          onViewAll={() => chooseFilter("TV")}
-                        />
-                      ) : null;
-                      const lists = simklRows
-                        .filter((row) => row.kind === "list")
-                        .map((row) => <SimklRail key={row.id} row={row} actions={actions} />);
-                      // Starter rows until For You has learned enough (`starter-rows.ts`).
-                      const starter =
-                        !preferences.forYou ||
-                        forYou.feed?.status === "learning" ||
-                        forYou.feed?.status === "unavailable" ? (
-                          <MoreStarterRails
+                    </section>
+                  )}
+                </section>
+              ) : (
+                <>
+                  {filter === "ALL" && continueWatching.length ? (
+                    <section className="more-section more-rail" aria-label="Continue watching">
+                      <div className="more-section-head rail-heading">
+                        <h2>Continue watching</h2>
+                      </div>
+                      <ContentCarousel label="Continue watching">
+                        {continueWatching.map((entry) => (
+                          <MoreContinueCard
+                            key={moreKey(entry.item)}
+                            entry={entry}
                             actions={actions}
-                            exclude={
-                              new Set(
-                                [...trendingMovies.items, ...trendingShows.items].map(moreKey),
-                              )
-                            }
                           />
-                        ) : null;
-                      // The Genre row closes the page, for every viewer (`GenreRail.tsx`).
-                      const genreRail = (
-                        <GenreRail<MoreCatalogItem>
-                          section="MORE"
-                          load={async (genre) =>
-                            (
-                              await window.anistream.browseMore({
-                                ...genreRowInput("MORE", genre),
-                                page: 1,
-                              })
-                            ).items.filter((item) => !hasHiddenGenre(item.genres, hiddenTags))
-                          }
-                          renderCard={(item) => (
-                            <MorePosterCard key={moreKey(item)} item={item} actions={actions} />
-                          )}
-                          onViewAll={onBrowseGenre}
-                        />
-                      );
-                      // With For You on, the page's rails sit between its rows (`feed-layout.ts`).
-                      return preferences.forYou ? (
-                        <MoreForYouRails
-                          state={forYou}
+                        ))}
+                      </ContentCarousel>
+                    </section>
+                  ) : null}
+                  {gridType ? (
+                    <section
+                      className="more-section"
+                      aria-label={`Trending ${gridType === "MOVIE" ? "movies" : "shows"}`}
+                    >
+                      <div className="more-section-head">
+                        <h2>{gridTitle}</h2>
+                      </div>
+                      {gridError ? <p className="error-banner">{gridError}</p> : null}
+                      {gridSource ? (
+                        <PosterGrid
+                          items={gridSource.items}
                           actions={actions}
-                          slots={{
-                            afterMain: watchList,
-                            afterContinuation: movies,
-                            middle: (
-                              <>
-                                {shows}
-                                {starter}
-                              </>
-                            ),
-                            end: (
-                              <>
-                                {genreRail}
-                                {lists}
-                              </>
-                            ),
-                          }}
+                          rankOffset={(gridPage - 1) * 20}
                         />
                       ) : (
-                        <>
-                          {watchList}
-                          {movies}
-                          {shows}
-                          {starter}
-                          {genreRail}
-                          {lists}
-                        </>
-                      );
-                    })()}
-                  </>
-                )}
-              </>
-            )}
+                        <p className="more-search-status" role="status">
+                          Loading…
+                        </p>
+                      )}
+                      {gridSource ? (
+                        <Pagination
+                          label={`Trending ${gridType === "MOVIE" ? "movies" : "shows"} pages`}
+                          page={gridPage}
+                          totalPages={gridSource.pageInfo.totalPages}
+                          hasNextPage={gridSource.pageInfo.hasNextPage}
+                          onPageChange={(next) => {
+                            setGridPage(next);
+                            window.scrollTo({ top: 0, behavior: "instant" });
+                          }}
+                        />
+                      ) : null}
+                    </section>
+                  ) : (
+                    <>
+                      {(() => {
+                        const watchList = library.watchlist.length ? (
+                          <PosterRail
+                            title={WATCH_LIST}
+                            items={library.watchlist}
+                            actions={actions}
+                            onViewAll={() => chooseFilter("LIST")}
+                          />
+                        ) : null;
+                        const movies = trendingMovies.items.length ? (
+                          <PosterRail
+                            title={trendingMovies.title}
+                            items={trendingMovies.items}
+                            actions={actions}
+                            onViewAll={() => chooseFilter("MOVIE")}
+                          />
+                        ) : null;
+                        const shows = trendingShows.items.length ? (
+                          <PosterRail
+                            title={trendingShows.title}
+                            items={trendingShows.items}
+                            actions={actions}
+                            onViewAll={() => chooseFilter("TV")}
+                          />
+                        ) : null;
+                        const lists = simklRows
+                          .filter((row) => row.kind === "list")
+                          .map((row) => <SimklRail key={row.id} row={row} actions={actions} />);
+                        // Starter rows until For You has learned enough (`starter-rows.ts`).
+                        const starter =
+                          !preferences.forYou ||
+                          forYou.feed?.status === "learning" ||
+                          forYou.feed?.status === "unavailable" ? (
+                            <MoreStarterRails
+                              actions={actions}
+                              exclude={
+                                new Set(
+                                  [...trendingMovies.items, ...trendingShows.items].map(moreKey),
+                                )
+                              }
+                            />
+                          ) : null;
+                        // The Genre row closes the page, for every viewer (`GenreRail.tsx`).
+                        const genreRail = (
+                          <GenreRail<MoreCatalogItem>
+                            section="MORE"
+                            load={async (genre) =>
+                              (
+                                await window.anistream.browseMore({
+                                  ...genreRowInput("MORE", genre),
+                                  page: 1,
+                                })
+                              ).items.filter((item) => !hasHiddenGenre(item.genres, hiddenTags))
+                            }
+                            renderCard={(item) => (
+                              <MorePosterCard key={moreKey(item)} item={item} actions={actions} />
+                            )}
+                            onViewAll={onBrowseGenre}
+                          />
+                        );
+                        // With For You on, the page's rails sit between its rows (`feed-layout.ts`).
+                        return preferences.forYou ? (
+                          <MoreForYouRails
+                            state={forYou}
+                            actions={actions}
+                            slots={{
+                              afterMain: watchList,
+                              afterContinuation: movies,
+                              middle: (
+                                <>
+                                  {shows}
+                                  {starter}
+                                </>
+                              ),
+                              end: (
+                                <>
+                                  {genreRail}
+                                  {lists}
+                                </>
+                              ),
+                            }}
+                          />
+                        ) : (
+                          <>
+                            {watchList}
+                            {movies}
+                            {shows}
+                            {starter}
+                            {genreRail}
+                            {lists}
+                          </>
+                        );
+                      })()}
+                    </>
+                  )}
+                </>
+              )}
+            </PresenceBoundary>
           </motion.div>
         </AnimatePresence>
 
@@ -568,7 +571,7 @@ export function MoreView({
         !tvPage?.items.length ? (
           <section className="more-empty-state" aria-live="polite">
             <Film size={28} aria-hidden="true" />
-            <h2>The More catalog is empty</h2>
+            <h2>Movies &amp; TV is empty</h2>
             <p>Try loading the catalog again, or search for a different movie or show.</p>
             <button type="button" onClick={() => retry()}>
               Retry catalog

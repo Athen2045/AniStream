@@ -15,7 +15,7 @@ import {
   filterKey,
   type CatalogFilterState,
 } from "./catalog-filters";
-import { formatMediaLabel } from "./format-label";
+import { mediaKindLabel } from "./format-label";
 import { DEFAULT_MORE_SORT, emptyMoreFilters } from "./more-filter-state";
 import { formatScore, moreKey, moreSnapshot } from "./more-format";
 import { addRecentSearch, useRecentSearches } from "./recent-searches";
@@ -563,7 +563,7 @@ export function SectionSearch({
                 kicker={`Top result · ${scope === "ANIME" ? "Anime" : "Manga"}`}
                 title={topAniList.title}
                 meta={[
-                  formatMediaLabel(topAniList.format, scope === "ANIME" ? "Anime" : "Manga"),
+                  mediaKindLabel(topAniList, scope === "ANIME" ? "Anime" : "Manga"),
                   topAniList.seasonYear,
                   topAniList.totalProgress
                     ? `${topAniList.totalProgress} ${scope === "ANIME" ? "episodes" : "chapters"}`
@@ -627,7 +627,7 @@ export function SectionSearch({
                   <small role="status">
                     {pending
                       ? "Searching…"
-                      : `${grid.items.length}${hasMore ? "+" : ""} ${copy.noun}`}
+                      : `${gridItems.length}${hasMore ? "+" : ""} ${copy.noun}`}
                   </small>
                   {extras && extras.otherCount > 0 && submitted ? (
                     <button

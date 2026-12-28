@@ -257,7 +257,7 @@ function GeneralPane(): React.JSX.Element {
             options={[
               { value: "ANIME", label: "Anime" },
               { value: "MANGA", label: "Manga" },
-              { value: "MORE", label: "More" },
+              { value: "MORE", label: "Movies & TV" },
             ]}
           />
         </Row>
@@ -414,7 +414,7 @@ function ForYouPane(): React.JSX.Element {
   return (
     <>
       <div className="set-card">
-        <Row title="For You" hint="Suggestions on Anime, Manga and More">
+        <Row title="For You" hint="Suggestions on Anime, Manga, and Movies & TV">
           <Toggle
             label="For You"
             checked={preferences.forYou}
@@ -857,7 +857,7 @@ function ActivitySignalsRow(): React.JSX.Element {
       alive = false;
     };
   }, []);
-  const names = { ANIME: "Anime", MANGA: "Manga", MORE: "More" } as const;
+  const names = { ANIME: "Anime", MANGA: "Manga", MORE: "Movies & TV" } as const;
   const timing = settings?.timeToPlay ?? [];
   return (
     <div className="set-row">

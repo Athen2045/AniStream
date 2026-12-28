@@ -277,6 +277,7 @@ export function normalizeCatalogMedia(
     popularity: optionalNumber(media.popularity),
     season: optionalString(media.season),
     seasonYear: optionalNumber(media.seasonYear),
+    countryOfOrigin: optionalString(media.countryOfOrigin),
     nextAiringEpisode: nextAiring
       ? {
           episode: requiredNumber(nextAiring.episode, "next episode"),
@@ -427,7 +428,6 @@ export function normalizeMediaDetail(
       ? media.synonyms.filter((synonym): synonym is string => typeof synonym === "string")
       : [],
     source: optionalString(media.source),
-    countryOfOrigin: optionalString(media.countryOfOrigin),
     duration: optionalNumber(media.duration),
     startDate: normalizeFuzzyDate(media.startDate),
     endDate: normalizeFuzzyDate(media.endDate),

@@ -17,7 +17,6 @@ export function useProfileLibrary(dashboard: AniListDashboard | undefined) {
   const [listQuery, setListQuery] = useState("");
   const [librarySort, setLibrarySort] = useState<LibrarySort>("UPDATED_DESC");
   const [formatFilter, setFormatFilter] = useState("");
-  const [adding, setAdding] = useState(false);
 
   const groups = mediaType === "ANIME" ? dashboard?.animeLists : dashboard?.mangaLists;
   // Profile shelves: one per status (AniList's per-format lists merged) plus custom lists.
@@ -49,8 +48,6 @@ export function useProfileLibrary(dashboard: AniListDashboard | undefined) {
     setLibrarySort,
     formatFilter,
     setFormatFilter,
-    adding,
-    toggleAdding: (): void => setAdding((value) => !value),
     switchMediaType: (type: AniListMediaType): void => {
       setMediaType(type);
       setListQuery("");

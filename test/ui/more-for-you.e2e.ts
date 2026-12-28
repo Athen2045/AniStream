@@ -54,7 +54,7 @@ test.describe("More For You", () => {
 
   test("shows the saved feed and its Because you watched row", async () => {
     const { window } = session;
-    await openSection(window, "More");
+    await openSection(window, "Movies & TV");
     await expect(
       forYou(window).getByText("Fixture Pick One", { exact: true }).first(),
     ).toBeVisible();
@@ -75,7 +75,7 @@ test.describe("More For You", () => {
       window,
       '.more-page:not(:has(section[aria-label="For You"]))',
     );
-    await openSection(window, "More");
+    await openSection(window, "Movies & TV");
     await expect(
       forYou(window).getByText("Fixture Pick One", { exact: true }).first(),
     ).toBeVisible();
@@ -91,7 +91,7 @@ test.describe("More For You", () => {
     await expect(forYou(window).getByText("Fixture Pick Two").first()).toBeVisible();
 
     await openSection(window, "Anime");
-    await openSection(window, "More");
+    await openSection(window, "Movies & TV");
     await expect(forYou(window).getByText("Fixture Pick Two").first()).toBeVisible();
     await expect(forYou(window).getByText("Fixture Pick One", { exact: true })).toHaveCount(0);
   });

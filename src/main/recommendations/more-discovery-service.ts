@@ -817,7 +817,7 @@ function toRecommendation(pick: HybridPick): MoreRecommendation {
 function providerMessage(reason: unknown, fallback: string): string {
   const raw = reason instanceof Error ? `${reason.name} ${reason.message}` : String(reason ?? "");
   if (/not configured|ANISTREAM_TMDB_ACCESS_TOKEN/i.test(raw))
-    return "TMDB is not configured, so More recommendations are unavailable.";
+    return "TMDB is not configured, so Movies & TV recommendations are unavailable.";
   if (/timeout|aborterror/i.test(raw))
     return "TMDB recommendations are taking longer than expected. Try again in a moment.";
   if (/\b429\b|\b403\b|temporarily refused|rate.?limit/i.test(raw))

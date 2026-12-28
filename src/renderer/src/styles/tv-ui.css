@@ -398,6 +398,72 @@ textarea,
   background: rgb(232 76 76 / 0.92);
 }
 
+/* ---------------------------------------------------------------- top band */
+/* The window controls and Back float over the page. At the top of a page they sit on the hero;
+   once it scrolls, this band fades in under them, so rows, arrows and text pass beneath instead of
+   showing through (2026-12-28). It darkens little by little with the scroll and has no hard lower
+   edge: over a hero it takes --top-band-scroll 360px, on plain pages, whose text and buttons reach
+   the controls sooner, 72px. Sticky tabs stop at --top-band. The fade follows the scroll position
+   itself, so it is not motion that Reduce motion should stop. */
+:root {
+  --top-band: 56px;
+}
+.app-shell {
+  --top-band-scroll: 72px;
+}
+.app-shell:has(.home-hero, .more-hero),
+.title-page {
+  --top-band-scroll: 360px;
+}
+.app-shell::before,
+.title-page::before {
+  content: "";
+  position: fixed;
+  z-index: 30;
+  inset: 0 0 auto var(--rail-width);
+  height: 88px;
+  background: linear-gradient(
+    180deg,
+    var(--ink) 30%,
+    color-mix(in srgb, var(--ink) 90%, transparent) 48%,
+    color-mix(in srgb, var(--ink) 58%, transparent) 66%,
+    color-mix(in srgb, var(--ink) 22%, transparent) 84%,
+    transparent
+  );
+  pointer-events: none;
+  /* Longhands: the CSS minifier folds the timeline into the shorthand, which Chromium rejects. */
+  animation-name: top-band-in;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: scroll(root);
+  animation-range: 0 var(--top-band-scroll);
+}
+/* A title page scrolls itself. */
+.title-page {
+  scroll-timeline: --title-page block;
+}
+.title-page::before {
+  animation-timeline: --title-page;
+}
+@keyframes top-band-in {
+  from {
+    visibility: hidden;
+    opacity: 0;
+  }
+  to {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+/* Focus and "scroll into view" land below the band, not under it. */
+html,
+.title-page {
+  scroll-padding-top: calc(var(--top-band) + 16px);
+}
+.title-tabs {
+  top: var(--top-band);
+}
+
 /* ---------------------------------------------------------------- Back: an arrow, level with them */
 /* One Back everywhere: a 38px glass circle centred on the window controls (top 10px). Title
    pages pin it at the content edge so it stays while the page scrolls; players and the reader
@@ -406,7 +472,7 @@ textarea,
 .more-title-page .more-back--arrow,
 .more-plain-top .more-back--arrow {
   position: fixed;
-  z-index: 6;
+  z-index: 31;
   top: 10px;
   left: calc(var(--rail-width) + var(--page-gutter));
   display: grid;
@@ -420,9 +486,6 @@ textarea,
   box-shadow: none;
   color: var(--text);
   backdrop-filter: blur(16px);
-}
-.more-title-page .more-hero-top:has(.more-back--arrow) {
-  top: 0;
 }
 .watch-player-back,
 .media-control-hotspot--back {
@@ -449,6 +512,42 @@ textarea,
   width: 38px;
   height: 38px;
   border-radius: var(--r-btn);
+}
+/* Windowed, the tool says what it does and the title sits beside Back (approved 2026-12-28).
+   Fullscreen keeps the bare icon, so nothing covers the provider's own controls. */
+.watch-caption-tool > span {
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.watch-experience--player:not(:fullscreen) .watch-caption-tool {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: auto;
+  padding: 0 14px 0 12px;
+}
+.player-title {
+  position: absolute;
+  top: 10px;
+  right: calc(var(--caption-controls-width) + 168px);
+  left: calc(var(--caption-inset-left) + 46px);
+  height: 38px;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 38px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player-title b {
+  color: var(--text);
+  font-weight: 600;
+}
+.watch-experience--player:fullscreen :is(.player-title, .watch-caption-tool > span) {
+  display: none;
 }
 .title-page .title-back svg,
 .more-title-page .more-back--arrow svg,

@@ -1,8 +1,7 @@
-import { ExternalLink, LayoutGrid, List, Plus, Search, X } from "lucide-react";
+import { ExternalLink, LayoutGrid, List, Search } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMemo, useState } from "react";
 import type {
-  AniListCatalogMedia,
   AniListDashboard,
   AniListEntry,
   AniListMedia,
@@ -14,8 +13,6 @@ import type {
 import { cachedArtworkUrl } from "../../shared/artwork";
 import { motionTransition } from "./motion";
 import { LibraryCard, LibraryRow } from "./LibraryCard";
-import { SearchView } from "./SearchView";
-import type { ViewerAccess } from "./viewer-access";
 import { useAppReducedMotion } from "./useAppReducedMotion";
 import { Select } from "./Select";
 import { formatMediaLabel } from "./format-label";
@@ -56,17 +53,13 @@ export function ProfileView({
   visibleEntries,
   listQuery,
   librarySort,
-  adding,
   error,
   onSwitchType,
   onSelectShelf,
   onFormatFilter,
   onListQuery,
   onLibrarySort,
-  onToggleAdding,
   onEdit,
-  access,
-  onLibrary,
   onOpenMedia,
   simkl,
   simklStatus,
@@ -82,17 +75,13 @@ export function ProfileView({
   visibleEntries: AniListEntry[];
   listQuery: string;
   librarySort: LibrarySort;
-  adding: boolean;
   error?: string;
   onSwitchType: (type: AniListMediaType) => void;
   onSelectShelf: (key: string) => void;
   onFormatFilter: (format: string) => void;
   onListQuery: (value: string) => void;
   onLibrarySort: (value: LibrarySort) => void;
-  onToggleAdding: () => void;
-  access: ViewerAccess;
   onEdit: (entry: AniListEntry) => void;
-  onLibrary: (media: AniListCatalogMedia) => Promise<void>;
   onOpenMedia: (media: AniListMedia, action: "details" | "play" | "read") => void;
   /** Present while Simkl is connected too: the combined profile (user decision 2026-10-06). */
   simkl?: SimklProfile;
@@ -293,38 +282,7 @@ export function ProfileView({
                 <List size={16} aria-hidden="true" />
               </button>
             </div>
-            <button
-              className="title-primary add-title-button"
-              type="button"
-              onClick={onToggleAdding}
-            >
-              {adding ? <X size={17} aria-hidden="true" /> : <Plus size={17} aria-hidden="true" />}
-              {adding ? "Close" : "Add title"}
-            </button>
           </div>
-
-          <AnimatePresence initial={false}>
-            {adding ? (
-              <motion.section
-                className="library-add-search"
-                key={mediaType}
-                initial={reducedMotion ? false : { opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
-                transition={transition}
-              >
-                <SearchView
-                  restrictedType={mediaType}
-                  access={access}
-                  onSelect={(media) => onOpenMedia(media, "details")}
-                  onPrimary={(media) =>
-                    onOpenMedia(media, media.type === "ANIME" ? "play" : "read")
-                  }
-                  onLibrary={onLibrary}
-                />
-              </motion.section>
-            ) : null}
-          </AnimatePresence>
 
           {error ? <p className="error-banner">{error}</p> : null}
           <AnimatePresence mode="wait" initial={false}>

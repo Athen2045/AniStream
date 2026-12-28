@@ -493,18 +493,14 @@ function AppContent(): React.JSX.Element {
                         visibleEntries={library.visibleEntries}
                         listQuery={library.listQuery}
                         librarySort={library.librarySort}
-                        adding={library.adding}
                         error={error}
                         onSwitchType={library.switchMediaType}
                         onSelectShelf={library.selectShelf}
                         onListQuery={library.setListQuery}
                         onLibrarySort={library.setLibrarySort}
-                        onToggleAdding={library.toggleAdding}
                         onEdit={(entry) =>
                           setEditingEntry({ entry, viewerId: viewerAccess.dashboard.profile.id })
                         }
-                        access={viewerAccess}
-                        onLibrary={manageLibrary}
                         onOpenMedia={(media, action) => openMedia({ ...media, genres: [] }, action)}
                         simkl={simklProfile}
                         simklStatus={simklStatus}

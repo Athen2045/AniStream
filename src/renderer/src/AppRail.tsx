@@ -108,7 +108,7 @@ export function AppRail({
         },
         {
           key: "more",
-          label: "More",
+          label: "Movies & TV",
           icon: Film,
           active: view === "MORE",
           onSelect: onMore,

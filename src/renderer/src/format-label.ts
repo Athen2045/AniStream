@@ -13,3 +13,15 @@ export function formatMediaLabel(value: string | undefined, fallback = "media"):
     })
     .join(" ");
 }
+
+/** A title's format, with AniList's "Manga" named by country: manhwa (Korea), manhua (China, Taiwan, Hong Kong). */
+export function mediaKindLabel(
+  media: { format?: string; countryOfOrigin?: string },
+  fallback?: string,
+): string {
+  if (media.format === "MANGA") {
+    if (media.countryOfOrigin === "KR") return "Manhwa";
+    if (["CN", "TW", "HK"].includes(media.countryOfOrigin ?? "")) return "Manhua";
+  }
+  return formatMediaLabel(media.format, fallback);
+}

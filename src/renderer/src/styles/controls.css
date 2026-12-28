@@ -30,7 +30,6 @@ button:not(:disabled):active {
 .secondary-button,
 .save-button,
 .delete-button,
-.add-title-button,
 .catalog-search button {
   min-height: var(--control-height);
   border-radius: var(--control-radius);
@@ -46,13 +45,11 @@ button:not(:disabled):active {
 }
 .primary-button,
 .save-button,
-.add-title-button,
 .catalog-search button {
   box-shadow: var(--control-shadow-primary);
 }
 .primary-button:hover,
 .save-button:hover,
-.add-title-button:hover,
 .catalog-search button:hover {
   background: var(--primary-hover);
   box-shadow: none;
@@ -150,7 +147,6 @@ button:not(:disabled):active {
   box-shadow: 0 0 0 3px var(--highlight-soft);
 }
 
-.add-title-button,
 .catalog-search button {
   min-height: var(--control-height);
   padding: 0 15px;

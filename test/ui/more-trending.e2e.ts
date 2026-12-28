@@ -11,7 +11,7 @@ test.describe("More Trending", () => {
 
   test("shows the Trending Movies and Shows rails", async () => {
     const { window } = session;
-    await openSection(window, "More");
+    await openSection(window, "Movies & TV");
     const movies = window.getByRole("region", { name: "Trending Movies" });
     const shows = window.getByRole("region", { name: "Trending Shows" });
     await expect(movies.getByText("Fixture Movie One").first()).toBeVisible();
@@ -24,7 +24,7 @@ test.describe("More Trending", () => {
     await openSection(window, "Anime");
     await expect(window.getByRole("region", { name: "Trending Movies" })).toHaveCount(0);
     const sawLoading = await watchPainted(window, ".more-hero--skeleton");
-    await openSection(window, "More");
+    await openSection(window, "Movies & TV");
     await expect(
       window
         .getByRole("region", { name: "Trending Movies" })
@@ -56,7 +56,7 @@ test.describe("More without TMDB", () => {
     const session = await launchApp({ tmdb: false });
     try {
       await waitForShell(session.window);
-      await openSection(session.window, "More");
+      await openSection(session.window, "Movies & TV");
       await expect(session.window.getByText("TMDB setup required")).toBeVisible();
       await expect(session.window.getByRole("button", { name: "Retry catalog" })).toBeVisible();
     } finally {

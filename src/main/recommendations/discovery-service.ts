@@ -629,6 +629,7 @@ export class DiscoveryService {
         malId: pick.features.malId,
         title: pick.features.normalizedTitle,
         coverUrl: pick.features.coverUrl,
+        origin: pick.features.origin,
         score: pick.score,
         reasonCodes: [
           pick.obscureClassic ? ("obscure-classic" as const) : ("try-new" as const),

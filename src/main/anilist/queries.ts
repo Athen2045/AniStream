@@ -170,6 +170,7 @@ export const CATALOG_MEDIA_FIELDS = `
     popularity
     season
     seasonYear
+    countryOfOrigin
     nextAiringEpisode {
       episode
       airingAt

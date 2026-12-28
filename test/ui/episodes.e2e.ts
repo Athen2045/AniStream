@@ -71,6 +71,36 @@ test.describe("Anime episode list", () => {
     ).toBeVisible();
   });
 
+  test("says Watching in the season menu only once the season is started", async () => {
+    const { app, window } = session;
+    await openFromForYou(window, "Fixture Airing Show");
+    const list = episodes(window, "Fixture Airing Show");
+    const box = list.getByRole("button", { name: /Season 2/ }).first();
+    const current = list.locator("[role=menuitemradio][aria-checked=true]");
+    await box.click();
+    await expect(current.locator(".season-picker-tick")).toBeVisible();
+    await expect(current).not.toContainText("Watching");
+    await box.click();
+
+    // The menu reads this device's activity each time it opens.
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler("activity:list");
+      ipcMain.handle("activity:list", () => [
+        {
+          media: { id: 8500002, type: "ANIME", title: "Fixture Airing Show", genres: [] },
+          unit: 4,
+          state: "started",
+          completedProgress: 3,
+          updatedAt: new Date().toISOString(),
+          syncStatus: "local",
+        },
+      ]);
+    });
+    await box.click();
+    await expect(current).toContainText("Watching · E4");
+    await expect(current.locator(".season-picker-tick")).toHaveCount(0);
+  });
+
   test("keeps the season box for a long runner browsed by arc", async () => {
     const { window } = session;
     await openFromForYou(window, "Fixture Long Runner");

@@ -49,7 +49,21 @@ async function stubForYou(app: ElectronApplication): Promise<void> {
       calls.push({ channel: "for-you", type, fresh: fresh === true });
       return type === "ANIME"
         ? { ...feed, requestId: `anime-feed-${++version}` }
-        : { status: "learning", items: [], message: "Learning." };
+        : {
+            status: "ready",
+            requestId: "manga-feed",
+            items: [
+              ["KR", "Fixture Manhwa"],
+              ["CN", "Fixture Manhua"],
+              ["JP", "Fixture Manga"],
+            ].map(([origin, title], index) => ({
+              ...feed.items[0],
+              anilistId: 8300200 + index,
+              mediaType: "MANGA",
+              title,
+              origin,
+            })),
+          };
     });
     ipcMain.handle("discovery:feedback", (_event, input: Record<string, unknown>) => {
       calls.push({ channel: "feedback", action: input.action, anilistId: input.anilistId });
@@ -98,6 +112,13 @@ test.describe("Anime For You", () => {
     await expect(rail(window).getByText("Fixture For You One").first()).toBeVisible();
     expect(await sawMissing()).toBe(false);
     expect(await animeLoads(app)).toHaveLength(1);
+  });
+
+  test("names manhwa and manhua by their country", async () => {
+    const { window } = session;
+    await openSection(window, "Manga");
+    await expect(rail(window).locator(".rail-badge")).toHaveText(["Manhwa", "Manhua", "Manga"]);
+    await openSection(window, "Anime");
   });
 
   test("Not interested hides the title and keeps Undo across sections", async () => {

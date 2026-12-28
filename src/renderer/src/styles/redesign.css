@@ -241,124 +241,10 @@ html[data-platform="win32"] body::-webkit-scrollbar {
 .editor-actions .delete-button {
   margin-right: auto;
 }
-.search-page {
-  padding: calc(var(--app-navbar-height) + 32px) var(--page-gutter) 64px;
-}
-.search-page-inline {
-  padding: 16px 0;
-}
-.search-heading h1 {
-  font-size: 28px;
-  letter-spacing: -0.035em;
-  margin: 0 0 20px;
-}
-.search-filters {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.search-query-field,
-.search-genre-field {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r-chip);
-  background: var(--surface-panel);
-  padding: 0 12px;
-}
-.search-query-field {
-  flex: 1;
-  min-width: 200px;
-}
-.search-filters > .primary-button {
-  width: auto;
-  flex: 0 0 auto;
-  min-height: 42px;
-  padding: 0 24px;
-  font-size: 13px;
-}
-.search-filters input {
-  height: 40px;
-  min-width: 0;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  outline: none;
-  font-size: 13px;
-}
-.search-genre-field {
-  width: 220px;
-}
-.search-genre-field button {
-  background: transparent;
-  color: var(--text);
-  padding: 4px;
-  cursor: pointer;
-}
-.search-filters label:focus-within {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-.search-filters .ui-select {
-  height: 42px;
-  color: var(--text);
-  background: var(--surface-panel);
-  border: 1px solid var(--line);
-  padding: 0 12px;
-  border-radius: var(--r-chip);
-  font-size: 13px;
-}
-.search-type-tabs {
-  display: flex;
-  gap: 24px;
-  margin: 24px 0;
-  border-bottom: 1px solid var(--line);
-}
-.search-type-tabs button {
-  background: transparent;
-  color: var(--muted);
-  border-bottom: 2px solid transparent;
-  padding: 12px 4px;
-  cursor: pointer;
-}
-.search-type-tabs button[aria-pressed="true"] {
-  color: var(--text);
-  border-bottom-color: var(--success);
-}
-.search-result-group {
-  margin: 24px 0 40px;
-}
-.search-result-grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 24px 16px;
-}
-.search-result-grid .rail-card {
-  width: auto;
-}
-.search-result-grid .rail-card-skeleton {
-  width: 100%;
-}
-.search-result-group .error-banner button {
-  color: var(--text);
-  background: transparent;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.pagination-pending {
-  opacity: 0.5;
-  pointer-events: none;
-}
 .catalog-search {
   padding: 0;
   background: transparent;
   border: 0;
-}
-.catalog-search .search-filters {
-  display: flex;
 }
 .catalog-search .rail-hover-secondary {
   background: rgb(10 9 9 / 0.84);
@@ -405,12 +291,8 @@ html[data-platform="win32"] body::-webkit-scrollbar {
     gap: 12px;
   }
   .media-grid,
-  .search-result-grid,
   .latest-updates-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .search-genre-field {
-    width: 180px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -471,11 +353,6 @@ html[data-platform="win32"] .catalog-content {
 }
 .rail-heading .carousel-navigation > button {
   display: flex;
-}
-
-.library-add-search {
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 24px;
 }
 
 /* Watch/Read fill the whole app window, navbar included; fullscreen goes display-wide. */

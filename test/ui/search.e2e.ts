@@ -25,7 +25,15 @@ test.describe("Anime search", () => {
     const { window } = session;
     await field(window).fill("Fixture Quest");
     await expect(results(window).getByText("Fixture Quest Returns").first()).toBeVisible();
-    await expect(results(window).getByText("2+ anime")).toBeVisible();
+    await expect(results(window).getByText("1+ anime")).toBeVisible();
+    const counted = Number.parseInt(
+      await results(window).locator(".section-search-head small").first().innerText(),
+      10,
+    );
+    // The count is the cards under the heading, without the top result above them.
+    expect(counted).toBe(
+      await results(window).locator(".section-search-grid .search-card").count(),
+    );
     // Results update under the field; no suggestion list covers the top result (2026-10-28).
     await expect(window.getByRole("listbox")).toHaveCount(0);
 

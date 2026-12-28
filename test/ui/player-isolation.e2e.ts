@@ -21,7 +21,7 @@ test.describe("Player frame isolation (audit findings 5 and 6)", () => {
       route.fulfill({ contentType: "text/html", body: PLAYER_PAGE }),
     );
     await waitForShell(session.window);
-    await openSection(session.window, "More");
+    await openSection(session.window, "Movies & TV");
     const movies = session.window.getByRole("region", { name: "Trending Movies" });
     await movies.getByRole("button", { name: "Open Fixture Movie One" }).first().click();
     await session.window
@@ -34,6 +34,10 @@ test.describe("Player frame isolation (audit findings 5 and 6)", () => {
 
   const playerFrame = () =>
     session.window.frames().find((frame) => frame.url().startsWith("https://more-player."))!;
+
+  test("the strip above the player names what is playing", async () => {
+    await expect(session.window.locator(".player-title")).toHaveText("Fixture Movie One");
+  });
 
   test("a More player that opts in is framed with the sandbox: scripts and own storage only", async () => {
     await expect(session.window.locator("iframe.anime-embed-frame")).toHaveAttribute(

@@ -8,11 +8,11 @@ import { CoverImage } from "./CoverImage";
 
 /**
  * Continue Watching card (redesign 2026-10-18, after the user's reference): the next episode's
- * own still with a thin progress line, then its name and "Episode 2 / 12 · show", with the length
- * on the right. The still and name come from the episode-art sources (saved with the title, so
+ * own still with a thin progress line, then the show's title and "E2 · episode name", with the
+ * length on the right (show first since 2026-12-28: a long title used to vanish after the count). The still and name come from the episode-art sources (saved with the title, so
  * they show offline too); the series banner stands in until they arrive. Without either (older
  * history has no banner), the poster sits whole on a blurred copy of itself instead of being
- * cropped. A round More info button beside the name opens the title page (2026-10-19).
+ * cropped. A round More info button beside the title (and the title itself) opens the title page (2026-10-19).
  */
 export function AnimeContinueCard({
   item,
@@ -36,6 +36,7 @@ export function AnimeContinueCard({
   // A film is one piece: its own title, then "Movie · 1h 21m left" (no episode numbers).
   const movie = media.format === "MOVIE";
   const name = movie ? media.title : art?.title?.trim() || `Episode ${episode}`;
+  const named = !/^episode \d+$/i.test(name);
   const left = resumed
     ? Math.max(1, Math.round((resumed.durationSeconds - resumed.positionSeconds) / 60))
     : undefined;
@@ -67,10 +68,10 @@ export function AnimeContinueCard({
         <button
           type="button"
           className="anime-continue-name"
-          title={name}
-          onClick={() => onPlay(media, episode)}
+          title={media.title}
+          onClick={() => onSelect(media)}
         >
-          {name}
+          {media.title}
         </button>
         <button
           type="button"
@@ -96,16 +97,12 @@ export function AnimeContinueCard({
             </>
           ) : (
             <>
-              <b>Episode {episode}</b>
-              {media.totalProgress ? ` / ${media.totalProgress}` : ""}
-              <span aria-hidden="true"> · </span>
-              <button type="button" onClick={() => onSelect(media)} title={`About ${media.title}`}>
-                {media.title}
-              </button>
+              <b>{named ? `E${episode}` : `Episode ${episode}`}</b>
+              {named ? <span title={name}>{` · ${name}`}</span> : null}
             </>
           )}
         </span>
-        {minutes ? <span className="anime-continue-time">{minutes}m</span> : null}
+        {minutes ? <span className="anime-continue-time">{minutes} min</span> : null}
       </span>
     </article>
   );

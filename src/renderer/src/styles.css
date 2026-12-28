@@ -2303,25 +2303,12 @@ html[data-platform="win32"] .catalog-content {
   border-color: var(--focus-ring);
 }
 
-.add-title-button,
 .catalog-search button {
   border-radius: var(--r-chip);
   background: var(--primary);
   color: var(--on-primary);
   cursor: pointer;
   font-weight: 600;
-}
-
-.add-title-button {
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  padding: 9px 13px;
-  white-space: nowrap;
-}
-
-.add-title-button:hover {
-  background: var(--primary-hover);
 }
 
 .catalog-search {

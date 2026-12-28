@@ -38,6 +38,12 @@ test.describe("Anime Continue Watching", () => {
   });
   test.afterAll(async () => session?.close());
 
+  test("leads with the show's title, then the episode", async () => {
+    const card = session.window.locator(".anime-continue-card").first();
+    await expect(card.locator(".anime-continue-name")).toHaveText("Fixture Continue Show");
+    await expect(card.locator(".anime-continue-where")).toHaveText("Episode 3");
+  });
+
   test("shows the X on hover; it removes the title, and Undo brings it back", async () => {
     const { window } = session;
     const row = window.getByRole("region", { name: "Continue watching" }).first();

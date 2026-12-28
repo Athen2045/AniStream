@@ -179,7 +179,7 @@ export async function waitForShell(window: Page): Promise<void> {
 /** Opens a side-rail section. The buttons' hidden labels overhang the page, so click the icon. */
 export async function openSection(
   window: Page,
-  name: "Search" | "Anime" | "Manga" | "More",
+  name: "Search" | "Anime" | "Manga" | "Movies & TV",
 ): Promise<void> {
   await window
     .getByRole("navigation", { name: "Main navigation" })

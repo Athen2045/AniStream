@@ -107,6 +107,8 @@ export interface AniListCatalogMedia extends AniListMedia {
   popularity?: number;
   season?: string;
   seasonYear?: number;
+  /** Two-letter country; tells manhwa (KR) and manhua (CN, TW) from manga. */
+  countryOfOrigin?: string;
 }
 
 export interface AniListPageInfo {
@@ -850,7 +852,6 @@ export interface AniListMediaDetail extends AniListCatalogMedia {
   titleNative?: string;
   synonyms: string[];
   source?: string;
-  countryOfOrigin?: string;
   duration?: number;
   startDate?: string;
   endDate?: string;

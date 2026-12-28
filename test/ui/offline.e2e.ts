@@ -18,7 +18,7 @@ test.describe("Starting without a connection", () => {
 
   test("says it is offline in each section instead of a service error or a spinner", async () => {
     const { window } = session;
-    await openSection(window, "More");
+    await openSection(window, "Movies & TV");
     await expect(
       window.getByText("You're offline. Reconnect to load movies and shows."),
     ).toBeVisible();
@@ -54,7 +54,7 @@ test.describe("Losing the connection and getting it back", () => {
     await expect(window.getByRole("heading", { name: "Trending anime" })).toBeVisible();
     await setOffline(app, window, true);
     // A section first opened offline: a message, not placeholders forever.
-    await openSection(window, "More");
+    await openSection(window, "Movies & TV");
     const offlineNote = window.getByText("You're offline. Reconnect to load movies and shows.");
     await expect(offlineNote).toBeVisible();
     await setOffline(app, window, false);
@@ -83,6 +83,15 @@ test.describe("Closing the window", () => {
       await session.window.evaluate(() =>
         window.anistream.setBackgroundPreferences({ keepRunning: true, whileDownloading: "ask" }),
       );
+      // The launch helper reloads the page, so the window's first-paint handler, which shows the
+      // window, can still be waiting here. Closing before it runs would have it undo the hide.
+      await expect
+        .poll(() =>
+          session.app.evaluate(({ BrowserWindow }) =>
+            BrowserWindow.getAllWindows()[0]?.listenerCount("ready-to-show"),
+          ),
+        )
+        .toBe(0);
       const state = await session.app.evaluate(async ({ BrowserWindow }) => {
         const window = BrowserWindow.getAllWindows()[0]!;
         window.close();

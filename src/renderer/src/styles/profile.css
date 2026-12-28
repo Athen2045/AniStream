@@ -205,10 +205,6 @@
   background: rgb(255 255 255 / 0.12);
   color: #fff;
 }
-.profile-page .add-title-button {
-  height: 40px;
-  font-size: 14px;
-}
 .profile-page .library-heading {
   display: flex;
   gap: 12px;
@@ -224,9 +220,6 @@
 .profile-page .library-heading > span {
   color: var(--muted);
   font-size: 13.5px;
-}
-.profile-page .library-add-search {
-  margin-top: 18px;
 }
 
 /* Grid */
