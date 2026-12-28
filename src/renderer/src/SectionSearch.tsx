@@ -18,6 +18,7 @@ import {
 import { mediaKindLabel } from "./format-label";
 import { DEFAULT_MORE_SORT, emptyMoreFilters } from "./more-filter-state";
 import { formatScore, moreKey, moreSnapshot } from "./more-format";
+import { shortcutLabel } from "./platform";
 import { addRecentSearch, useRecentSearches } from "./recent-searches";
 import { friendlyRemoteError } from "./remote-error";
 import { isConfidentMatch } from "./search-helpers";
@@ -472,7 +473,7 @@ export function SectionSearch({
             </button>
           ) : (
             <kbd className="section-search-kbd" aria-hidden="true">
-              Ctrl K
+              {shortcutLabel("K", " ")}
             </kbd>
           )}
         </form>

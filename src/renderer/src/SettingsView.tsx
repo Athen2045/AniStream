@@ -22,6 +22,7 @@ import {
 import type { PersonalizationSettings, SimklStatus } from "../../shared/contracts";
 import type { TasteMap } from "../../shared/taste-map";
 import { jumpPageTo } from "./page-scroll";
+import { folderTail } from "./platform";
 import { cachedArtworkUrl } from "../../shared/artwork";
 import { SourceLogo } from "./SourceLogo";
 import { ProfileLookDialog } from "./ProfileLookDialog";
@@ -518,8 +519,8 @@ function DownloadSettingsCard(): React.JSX.Element | null {
 
 /** The last three parts of a folder path, enough to recognise it. */
 function shortFolder(folder: string): string {
-  const parts = folder.split(/[\\/]+/).filter(Boolean);
-  return parts.length > 3 ? `…\\${parts.slice(-3).join("\\")}` : folder;
+  const { tail, shortened } = folderTail(folder, 3);
+  return shortened ? `…${folder.includes("\\") ? "\\" : "/"}${tail}` : folder;
 }
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {

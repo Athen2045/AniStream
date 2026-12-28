@@ -332,7 +332,7 @@ html[data-platform="win32"] {
   }
 }
 
-/* ---------------------------------------------------------------- window controls (Windows) */
+/* ---------------------------------------------------------------- window dragging and controls */
 .window-drag-strip {
   position: fixed;
   z-index: 60;
@@ -342,6 +342,20 @@ html[data-platform="win32"] {
   left: calc(var(--rail-width) + var(--page-gutter) + 46px);
   right: 150px;
   height: 32px;
+  -webkit-app-region: drag;
+}
+/* macOS: no controls of ours at the top right, and the rail's empty top holds the traffic lights
+   (they stay clickable: macOS draws them above the page). Ends above the logo at --rail-top. */
+html[data-platform="darwin"] .window-drag-strip {
+  right: 0;
+}
+.window-drag-corner {
+  position: fixed;
+  z-index: 201;
+  top: 0;
+  left: 0;
+  width: var(--rail-width);
+  height: 48px;
   -webkit-app-region: drag;
 }
 /* Anything you can press stays pressable inside the drag strip. */

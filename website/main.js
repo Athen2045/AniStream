@@ -29,7 +29,7 @@ function setupDownloads() {
     label.textContent = "Download for macOS";
     icon.innerHTML = $("[data-mac-icon]").innerHTML;
     other.textContent = "Windows version";
-    meta.textContent = `${version} · macOS 12 or newer, Apple Silicon`;
+    meta.textContent = `${version} · macOS 13 or newer, Apple Silicon`;
   } else if (os === "windows") {
     other.textContent = "macOS version";
   } else {

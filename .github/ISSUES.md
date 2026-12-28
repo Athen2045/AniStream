@@ -25,6 +25,13 @@ Include:
 Do not paste AniList tokens, client secrets, `.env` contents, session files, database files, or
 private provider credentials into an issue.
 
+## Known issues
+
+- **Mac: "AniStream" is damaged and can't be opened (2.2.4).** The Mac app was changed after
+  Electron signed it and was not signed again, so macOS rejects it. Releases from 2.0.1 to 2.2.4 were
+  packaged the same way. The packaging is fixed in the source and ships with the next version;
+  downloading 2.2.4 again does not help. There is no need to open another report for this one.
+
 ## Current opportunities
 
 ### Release and platform
