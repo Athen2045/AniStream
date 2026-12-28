@@ -93,6 +93,17 @@ describe("chapter mirror parsing", () => {
     ]);
   });
 
+  it("reads chapter names written with a colon, but not volumes or extras", () => {
+    const html =
+      CHAPTER_ROW(ULID(20), "File: 83") +
+      CHAPTER_ROW(ULID(21), "File: 82.5") +
+      CHAPTER_ROW(ULID(22), "File:1") +
+      CHAPTER_ROW(ULID(23), "Volume: 3") +
+      CHAPTER_ROW(ULID(24), "Extra: 4") +
+      CHAPTER_ROW(ULID(25), "Kapitel: 5");
+    expect(parseMirrorChapterList(html).map((chapter) => chapter.number)).toEqual([83, 82.5, 1]);
+  });
+
   it("keeps page images in order and drops unsafe or unlisted hosts", () => {
     const html =
       PAGE_IMG(1) +
@@ -163,6 +174,36 @@ describe("MAL-Sync mapping", () => {
     ).toBeUndefined();
     expect(parseMalSyncMapping(payload, 30013, "Unknown").pages).toEqual([]);
     expect(parseMalSyncMapping("nope", 30013, "MirrorSite").pages).toEqual([]);
+  });
+
+  describe("with AniList's titles", () => {
+    const pages = (...titles: string[]) => ({
+      title: "Koreanname",
+      pages: titles.map((title) => ({ identifier: title, title, url: "" })),
+    });
+    const names = (titles: string[], synonyms: string[] = []) => ({ titles, synonyms });
+
+    it("settles a tie MAL-Sync's title cannot", () => {
+      const mapping = pages("Sample (Volume)", "Sample");
+      expect(pickMalSyncPage(mapping)).toBeUndefined();
+      expect(pickMalSyncPage(mapping, names(["SAMPLE", "Koreanname"]))?.title).toBe("Sample");
+      expect(pickMalSyncPage(mapping, names(["Other"], ["Sample"]))?.title).toBe("Sample");
+    });
+
+    it("prefers main titles to synonyms and MAL-Sync's title to both", () => {
+      const mapping = pages("Sample", "Sample Color");
+      expect(pickMalSyncPage(mapping, names(["Sample"], ["Sample Color"]))?.title).toBe("Sample");
+      const canonical = pages("Koreanname", "Sample");
+      expect(pickMalSyncPage(canonical, names(["Sample"]))?.title).toBe("Koreanname");
+    });
+
+    it("gives no series when they fit several pages or none", () => {
+      const same = pages("Sample", "sample", "Alias");
+      expect(pickMalSyncPage(same, names(["Sample"], ["Alias"]))).toBeUndefined();
+      expect(pickMalSyncPage(pages("A", "B"), names(["C"], ["D"]))).toBeUndefined();
+      // Titles never add a page the exact ID did not.
+      expect(pickMalSyncPage(pages(), names(["Sample"]))).toBeUndefined();
+    });
   });
 
   it("asks once per title for every site, and fails at once while MAL-Sync is refusing", async () => {
@@ -306,6 +347,35 @@ describe("chapter mirror client", () => {
       expect(headers.cookie).toBeUndefined();
       expect(Object.keys(headers).some((name) => name.startsWith("hx-"))).toBe(false);
     }
+  });
+
+  it("asks AniList for titles only when several pages are left", async () => {
+    const page = (identifier: string, title: string) => ({ identifier, title, url: "" });
+    const titles = vi.fn(async () => ({ titles: ["Sample", undefined], synonyms: [] }));
+    const requests: string[] = [];
+    const open = (pages: ReturnType<typeof page>[]) =>
+      new MangaMirrorClient(config, {
+        mapping: { getSitePages: async () => ({ title: "Koreanname", pages }) },
+        titles,
+        fetcher: (async (input: string | URL | Request) => {
+          requests.push(String(input));
+          return new Response(CHAPTER_ROW(ULID(7), "Chapter 7"));
+        }) as typeof fetch,
+      }).getChapters(5);
+
+    await open([page("01only", "Anything")]);
+    expect(await open([])).toEqual([]);
+    expect(titles).not.toHaveBeenCalled();
+
+    expect(await open([page("01volume", "Sample (Volume)"), page("01main", "Sample")])).toEqual([
+      expect.objectContaining({ number: 7 }),
+    ]);
+    expect(titles).toHaveBeenCalledExactlyOnceWith(5);
+    expect(requests.at(-1)).toContain("/series/01MAIN/");
+
+    // An unanswered question is a failure the page can retry, not "no chapters".
+    titles.mockRejectedValueOnce(new Error("AniList is unreachable right now."));
+    await expect(open([page("01a", "A"), page("01b", "B")])).rejects.toThrow(/unreachable/);
   });
 
   it("stops on 403 and rejects non-image responses", async () => {

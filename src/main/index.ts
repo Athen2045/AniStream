@@ -281,7 +281,7 @@ void app
     // Session restoration may refresh an older session once, but it is intentionally
     // not on the critical path for opening the shell.
     const restorePromise = aniList.restore();
-    const clients = createProviderClients(providerConfig, () => database);
+    const clients = createProviderClients(providerConfig, () => database, aniList);
     const { mangaDex, mal, tmdb, mangaMirror, aniZip, animeSource, animeDirect } = clients;
     const [protocolExecutable, protocolArgs] = protocolRegistrationArgs({
       platform: process.platform,

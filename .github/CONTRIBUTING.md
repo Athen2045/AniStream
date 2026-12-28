@@ -203,7 +203,8 @@ Conventions:
 
 ## 7. Checks and tests
 
-Run these before you push. CI runs the same ones on Windows and macOS for every pull request.
+Run these before you push. CI runs the same ones on Ubuntu and Windows for every pull request,
+plus the unit tests and build on macOS.
 
 | Command                       | What it checks                                                |
 | ----------------------------- | ------------------------------------------------------------- |

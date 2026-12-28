@@ -6,6 +6,27 @@ All notable changes to AniStream are listed here. Each release has full notes in
 Legend: 🎉 new feature · 💄 design · ⚡️ improvement · 🦺 fix · 🔒 security · 🏗️ internal or
 compatibility · ⬆️ dependency update
 
+## v2.3.0 (2026-12-28)
+
+A new Schedule and Profile, a sharper Search, and recommendations that listen better. The Mac app
+is also packaged correctly again. [Full notes](.github/releases/v2.3.0.md)
+
+- 🎉 Schedule shows the whole week in day columns, with "Out now" and a "Ready for you" row
+- 🎉 Rebuilt Profile, with AniList and Simkl scores counted together
+- ⚡️ For You reacts to Not interested at once, and "Learn from my activity" off now covers
+  everything watched and read on this device
+- ⚡️ Faster searches, "Newest" shows titles already out, and quicker scrolling on Windows
+- ⚡️ More manga have chapters to read
+- 💄 Clearer title editor, manhwa and manhua labels, titles above the main players, and Mac window
+  buttons lined up with the side rail
+- 🦺 Mac: "AniStream is damaged and can't be opened", caused by a broken app signature
+- 🦺 Blank page after switching sections, "Show more" stopping early, Enter opening an old result,
+  and decimal scores not saving
+- 🏗️ Add title is gone from Profile, and the Notes box from the title editor (AniList keeps your
+  notes)
+- 🏗️ AniStream's own code is open source under Apache-2.0
+- ⬆️ `semver` inside the updater moved to 7.8.6 to fix a security advisory
+
 ## v2.2.4 (2026-10-31)
 
 Bugs & improvements: more players that work on the first click, full screen that just works, and a
