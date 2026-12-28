@@ -33,6 +33,8 @@ export async function launchApp(
     setup?: (app: ElectronApplication) => Promise<void>;
     /** Start with no connection at all (see `setOffline`). */
     offline?: boolean;
+    /** Display scaling to run at (1.5 = 150%); this computer's own when left out. */
+    scale?: number;
   } = {},
 ): Promise<TestApp> {
   const workDir = mkdtempSync(join(tmpdir(), "anistream-ui-"));
@@ -48,16 +50,21 @@ export async function launchApp(
     ...(options.tmdb === false ? {} : { ANISTREAM_TMDB_ACCESS_TOKEN: "fixture-token" }),
   });
   if (options.seed) {
-    const first = await start(workDir, env);
+    const first = await start(workDir, env, undefined, options.scale);
     await waitForShell(first.window);
     await first.app.close();
     options.seed(join(workDir, "profile", "anistream.sqlite"));
   }
   const launch = (offline: boolean | undefined) =>
-    start(workDir, env, async (started, page) => {
-      await options.setup?.(started);
-      if (offline) await setOffline(started, page, true);
-    });
+    start(
+      workDir,
+      env,
+      async (started, page) => {
+        await options.setup?.(started);
+        if (offline) await setOffline(started, page, true);
+      },
+      options.scale,
+    );
   const session: TestApp = {
     ...(await launch(options.offline)),
     async restart(next = {}) {
@@ -76,8 +83,13 @@ async function start(
   workDir: string,
   env: Record<string, string>,
   setup?: (app: ElectronApplication, window: Page) => Promise<void>,
+  scale?: number,
 ): Promise<{ app: ElectronApplication; window: Page }> {
-  const app = await electron.launch({ args: [ROOT], cwd: workDir, env });
+  const app = await electron.launch({
+    args: scale ? [ROOT, `--force-device-scale-factor=${scale}`] : [ROOT],
+    cwd: workDir,
+    env,
+  });
   app.process().stderr?.on("data", (chunk: Buffer) => {
     const text = chunk.toString();
     if (text.includes("[AniStream test]")) process.stderr.write(text);

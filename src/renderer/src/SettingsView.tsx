@@ -21,6 +21,7 @@ import {
 } from "react";
 import type { PersonalizationSettings, SimklStatus } from "../../shared/contracts";
 import type { TasteMap } from "../../shared/taste-map";
+import { jumpPageTo } from "./page-scroll";
 import { cachedArtworkUrl } from "../../shared/artwork";
 import { SourceLogo } from "./SourceLogo";
 import { ProfileLookDialog } from "./ProfileLookDialog";
@@ -118,7 +119,7 @@ export function SettingsView({
     setActive(id);
     if (focus) tabs.current[TABS.findIndex((entry) => entry.id === id)]?.focus();
     // Each tab starts at the top, even if the last one was scrolled.
-    if (window.scrollY > 0) window.scrollTo({ top: 0 });
+    if (window.scrollY > 0) jumpPageTo(0);
   };
   // Up/Down (and Home/End) move between tabs, as in a vertical tab list.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {

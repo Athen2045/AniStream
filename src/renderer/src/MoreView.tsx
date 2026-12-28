@@ -11,6 +11,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { jumpPageTo } from "./page-scroll";
 import { PresenceBoundary } from "./PresenceBoundary";
 import { arrangeFeed, type FeedSlot } from "./feed-layout";
 import type {
@@ -132,11 +133,11 @@ export function MoreView({
     previousSelection.current = selectionKey;
     if (selectionKey && !previous) {
       homeScroll.current = window.scrollY;
-      window.scrollTo({ top: 0, behavior: "instant" });
+      jumpPageTo(0);
     } else if (selectionKey && previous && selectionKey !== previous) {
-      window.scrollTo({ top: 0, behavior: "instant" });
+      jumpPageTo(0);
     } else if (!selectionKey && previous) {
-      window.scrollTo({ top: homeScroll.current, behavior: "instant" });
+      jumpPageTo(homeScroll.current);
     }
   }, [selectionKey]);
 
@@ -309,7 +310,7 @@ export function MoreView({
         backLabel={selection.backLabel}
         onProgressChanged={loadLibrary}
         onOpenTitle={(next) => {
-          window.scrollTo({ top: 0, behavior: "instant" });
+          jumpPageTo(0);
           onSelect(next);
         }}
       />
@@ -456,7 +457,7 @@ export function MoreView({
                           hasNextPage={gridSource.pageInfo.hasNextPage}
                           onPageChange={(next) => {
                             setGridPage(next);
-                            window.scrollTo({ top: 0, behavior: "instant" });
+                            jumpPageTo(0);
                           }}
                         />
                       ) : null}
@@ -590,7 +591,7 @@ export function MoreView({
   function chooseFilter(value: MoreFilter): void {
     setFilter(value);
     setGridPage(1);
-    window.scrollTo({ top: 0, behavior: "instant" });
+    jumpPageTo(0);
   }
 
   function retry(): void {

@@ -18,32 +18,6 @@ export function smoothScrollProgress(progress: number): number {
     : 1 - Math.pow(-2 * boundedProgress + 2, 3) / 2;
 }
 
-export function smoothFollowStep(current: number, target: number, elapsedMs: number): number {
-  const boundedElapsed = Math.min(64, Math.max(0, elapsedMs));
-  const blend = 1 - Math.exp(-boundedElapsed / 110);
-  return current + (target - current) * blend;
-}
-
-export function shouldSmoothWheel(
-  deltaY: number,
-  deltaMode: number,
-  ctrlKey: boolean,
-  shiftKey: boolean,
-): boolean {
-  if (ctrlKey || shiftKey || deltaY === 0) return false;
-  return deltaMode !== 0 || Math.abs(deltaY) >= 48;
-}
-
-export function wheelDeltaPixels(
-  deltaY: number,
-  deltaMode: number,
-  viewportHeight: number,
-): number {
-  if (deltaMode === 1) return deltaY * 40;
-  if (deltaMode === 2) return deltaY * viewportHeight * 0.85;
-  return deltaY;
-}
-
 export function resolveReducedMotion(
   platform: string | undefined,
   preferred: boolean | null,

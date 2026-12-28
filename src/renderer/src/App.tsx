@@ -34,8 +34,8 @@ import type { ProfileSyncSource } from "./ProfileSyncChip";
 import { choosePicture, useProfileLook, useSimklProfile, useSimklStatus } from "./profile-look";
 import { EntryEditor } from "./EntryEditor";
 import { presetSearchGenre, SectionSearch, type SearchScope } from "./SectionSearch";
+import { jumpPageTo } from "./page-scroll";
 import { useAppReducedMotion } from "./useAppReducedMotion";
-import { useSmoothDocumentScroll } from "./useSmoothDocumentScroll";
 import { ReadinessScreen } from "./ReadinessScreen";
 import { ContinueUndoToast } from "./ContinueRemoveButton";
 import { getAppPreferences } from "./app-preferences";
@@ -99,7 +99,6 @@ export function App(): React.JSX.Element {
 
 function AppContent(): React.JSX.Element {
   const reducedMotion = useAppReducedMotion();
-  const cancelSmoothDocumentScroll = useSmoothDocumentScroll();
   const viewerSession = useMemo(() => createViewerSession(window.anistream), []);
   const launchReadiness = useMemo(() => createLaunchReadiness(viewerSession), [viewerSession]);
   const viewerSnapshot = useSyncExternalStore(
@@ -242,9 +241,8 @@ function AppContent(): React.JSX.Element {
   }, [activeReadiness, readinessSnapshot.mode, readinessSnapshot.outcome, reducedMotion, setView]);
 
   useEffect(() => {
-    cancelSmoothDocumentScroll();
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, [cancelSmoothDocumentScroll, view]);
+    jumpPageTo(0);
+  }, [view]);
 
   const direction = sectionDirection(previousView, view);
 
@@ -677,8 +675,7 @@ function AppContent(): React.JSX.Element {
     const savedAniList = current.access.kind === "member" && current.hasVerifiedDashboard;
     const simklOnly = current.access.kind === "guest" && Boolean(simklAuth);
     if (savedAniList || simklOnly) {
-      cancelSmoothDocumentScroll();
-      window.scrollTo({ top: 0, behavior: "instant" });
+      jumpPageTo(0);
       setView("PROFILE");
       if (savedAniList) void viewerSession.refresh();
       refreshSimklIfStale();
