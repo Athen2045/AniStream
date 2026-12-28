@@ -16,7 +16,7 @@ concurrency:
 jobs:
   verify:
     name: Typecheck, build, and contract checks
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Check out repository
@@ -68,6 +68,31 @@ jobs:
 
       - name: Verify AniList implicit OAuth flow
         run: npm run check:anilist-oauth
+
+  # Separate from the main checks because macOS runners are sometimes unavailable: a job that no
+  # runner picks up is marked failed after about 15 minutes. Re-run this job when that happens.
+  verify-macos:
+    name: Unit tests and build on macOS
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build production bundles
+        run: npm run build
 
   verify-windows:
     name: Verify Windows source and packaging prerequisites
