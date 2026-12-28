@@ -10,8 +10,11 @@
   --app-navbar-height: 32px;
 }
 html[data-platform="darwin"] {
-  /* The native traffic lights sit over the top of the rail. */
-  --rail-top: 52px;
+  /* The native traffic lights sit over the top of the rail, level with Back (window-chrome.ts).
+     The rail is wide enough to centre them; its icons stay in the middle. */
+  --rail-width: 84px;
+  --rail-pad: 18px;
+  --rail-top: 64px;
 }
 
 /* Full-window media keeps its 48 px top band; its tools sit left of the app's window-controls
@@ -69,7 +72,7 @@ html[data-platform="win32"] {
   display: flex;
   flex-direction: column;
   width: var(--rail-open-width);
-  padding: var(--rail-top, 40px) 12px 16px;
+  padding: var(--rail-top, 40px) var(--rail-pad, 12px) 16px;
   background: var(--ink);
   clip-path: inset(0 var(--rail-hidden) 0 0);
   /* Closing: the labels go first, the edge follows. */
@@ -331,6 +334,14 @@ html[data-platform="win32"] {
     padding-bottom: 4px;
   }
 }
+/* The Mac's rail starts lower, under the traffic lights: at the smallest window heights the logo
+   row gives way so a signed-in viewer's extra row fits. */
+@media (max-height: 680px) {
+  html[data-platform="darwin"] .side-rail-logo {
+    height: 40px;
+    margin-bottom: 0;
+  }
+}
 
 /* ---------------------------------------------------------------- window dragging and controls */
 .window-drag-strip {
@@ -355,7 +366,7 @@ html[data-platform="darwin"] .window-drag-strip {
   top: 0;
   left: 0;
   width: var(--rail-width);
-  height: 48px;
+  height: var(--rail-top);
   -webkit-app-region: drag;
 }
 /* Anything you can press stays pressable inside the drag strip. */

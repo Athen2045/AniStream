@@ -81,7 +81,8 @@ button {
 .update-notice {
   position: fixed;
   top: var(--app-navbar-height);
-  left: 0;
+  /* Beside the rail, which would cover the start of the text. */
+  left: var(--rail-width);
   right: 0;
   z-index: 90;
   min-height: 80px;

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { launchApp, openSection, waitForShell, type TestApp } from "./app";
+import { stubTitles } from "./stub-titles";
 
 // The window picks its Mac layout from the user agent, so it can be checked on any system. What
 // macOS itself draws or does (traffic lights, moving the window) needs a real Mac.
@@ -18,6 +19,7 @@ test.describe("Mac layout", () => {
             get: () => userAgent,
           });
         }, MAC_USER_AGENT);
+        await stubTitles(app);
       },
     });
     await waitForShell(session.window);
@@ -49,6 +51,71 @@ test.describe("Mac layout", () => {
     // It ends above the logo, which must stay clickable.
     const logo = await window.locator(".side-rail-logo").boundingBox();
     expect(corner.bottom).toBeLessThanOrEqual(logo!.y);
+  });
+
+  test("leaves the traffic lights a centred spot, level with Back, on every kind of page", async () => {
+    const { app, window } = session;
+    // macOS puts them at x 12-72, y 23-37 (window-chrome.ts): the middle is (42, 30).
+    const middle = async (selector: string) => {
+      const box = (await window.locator(selector).first().boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2, left: box.x };
+    };
+    const logo = await middle(".side-rail-logo img");
+    expect(logo.x).toBeCloseTo(42, 0);
+    expect((await middle(".side-rail-icon")).x).toBeCloseTo(42, 0);
+
+    // The smallest window still shows the last rail button.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(960, 640));
+    const inside = () =>
+      window.evaluate(() => {
+        const last = [...document.querySelectorAll(".side-rail-item")].at(-1)!;
+        // A signed-in viewer has one more row (44 px, taken from the gap above the bottom group).
+        const gap = document.querySelector(".side-rail-grow")!.getBoundingClientRect().height;
+        return (
+          innerHeight <= 645 && gap >= 44 && last.getBoundingClientRect().bottom <= innerHeight
+        );
+      });
+    await expect.poll(inside).toBe(true);
+
+    await window
+      .getByRole("region", { name: "For You recommendations" })
+      .getByRole("button", { name: "Watch Fixture Finished Show" })
+      .click();
+    await expect(window.locator(".watch-player-back")).toBeVisible();
+    const back = await middle(".watch-player-back");
+    expect(Math.abs(back.y - 30)).toBeLessThanOrEqual(1);
+    expect(back.left).toBeGreaterThanOrEqual(84);
+  });
+
+  test("the update notice is not covered by the rail", async () => {
+    const { window } = session;
+    const textLeft = await window.evaluate(() => {
+      const notice = document.createElement("aside");
+      notice.className = "update-notice";
+      notice.innerHTML = "<p>AniStream 9.9.9 is available.</p>";
+      document.querySelector("main.app-shell")!.prepend(notice);
+      return notice.querySelector("p")!.getBoundingClientRect().left;
+    });
+    // The rail is 84 px wide on a Mac.
+    expect(textLeft).toBeGreaterThanOrEqual(84);
+  });
+
+  test("pages scroll without a visible scrollbar, as on Windows", async () => {
+    const { window } = session;
+    await openSection(window, "Anime");
+    await expect(window.getByRole("region", { name: "Latest anime updates" })).toBeAttached();
+    const page = () =>
+      window.evaluate(() => {
+        const root = document.documentElement;
+        return {
+          bar: innerWidth - root.clientWidth,
+          overflows: root.scrollHeight > root.clientHeight,
+        };
+      });
+    await expect.poll(page).toEqual({ bar: 0, overflows: true });
+    await window.mouse.move(700, 400);
+    await window.mouse.wheel(0, 300);
+    await expect.poll(() => window.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
 
   test("shortcuts are written and work the Mac way", async () => {

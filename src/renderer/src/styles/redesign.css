@@ -3,12 +3,13 @@
   --page-gutter: 40px;
 }
 
-html[data-platform="win32"] {
+/* Pages scroll without a visible scrollbar on both systems (Mac: user request 2026-12-28). */
+html {
   scrollbar-width: none;
 }
 
-html[data-platform="win32"]::-webkit-scrollbar,
-html[data-platform="win32"] body::-webkit-scrollbar {
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
   width: 0;
   height: 0;
   display: none;
@@ -398,7 +399,7 @@ html[data-platform="win32"] {
   --caption-inset-right: calc(var(--caption-controls-width) + 12px);
 }
 html[data-platform="darwin"] {
-  --caption-inset-left: 84px;
+  --caption-inset-left: 100px;
 }
 /* Display fullscreen hides the native controls, though the title-bar env() area remains. */
 .watch-experience--player:fullscreen,
