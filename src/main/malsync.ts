@@ -28,6 +28,13 @@ export interface MalSyncMapping {
   pages: MalSyncSitePage[];
 }
 
+/** AniList's names for one title, used only to break ties between exact-ID entries. */
+export interface AniListTitles {
+  /** English and romaji titles. */
+  titles: readonly (string | undefined)[];
+  synonyms: readonly string[];
+}
+
 /**
  * MAL-Sync community mapping: AniList ID → pages on other sites. Identity comes only from the
  * exact AniList ID MAL-Sync records for each entry; titles never establish identity.
@@ -120,16 +127,27 @@ export function parseMalSyncMapping(
 
 /**
  * One series per AniList ID. When MAL-Sync lists several exact-ID entries on the site (for example
- * a regular and a colored edition), only an entry whose title equals MAL-Sync's canonical title
- * (case-insensitive) is accepted; anything still ambiguous gets no fallback.
+ * a regular and a colored edition), the one whose title equals (case-insensitive) MAL-Sync's
+ * canonical title is accepted, else AniList's own titles, else one of its synonyms (user decision
+ * 2026-12-28). Titles only choose among exact-ID entries; anything still ambiguous gets no fallback.
  */
-export function pickMalSyncPage(mapping: MalSyncMapping): MalSyncSitePage | undefined {
-  if (mapping.pages.length === 1) return mapping.pages[0];
-  const canonical = mapping.title?.toLocaleLowerCase();
-  if (!canonical) return undefined;
-  const exact = mapping.pages.filter((page) => page.title.toLocaleLowerCase() === canonical);
-  return exact.length === 1 ? exact[0] : undefined;
+export function pickMalSyncPage(
+  mapping: MalSyncMapping,
+  aniList?: AniListTitles,
+): MalSyncSitePage | undefined {
+  if (mapping.pages.length <= 1) return mapping.pages[0];
+  const groups = [[mapping.title], aniList?.titles ?? [], aniList?.synonyms ?? []];
+  for (const group of groups) {
+    const names = new Set(group.flatMap((name) => (name?.trim() ? [comparable(name)] : [])));
+    const matches = mapping.pages.filter((page) => names.has(comparable(page.title)));
+    if (matches.length === 1) return matches[0];
+    // Several entries fit equally well: weaker names must not decide between them.
+    if (matches.length > 1) return undefined;
+  }
+  return undefined;
 }
+
+const comparable = (title: string): string => title.trim().toLocaleLowerCase();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

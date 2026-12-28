@@ -7,6 +7,7 @@ import { MalClient } from "../mal";
 import { MalSyncClient } from "../malsync";
 import { MangaBakaClient } from "../mangabaka";
 import { MangaDexClient } from "../mangadex";
+import type { AniListClient } from "../anilist";
 import { MangaMirrorClient } from "../manga-mirror";
 import { MangaUpdatesClient } from "../mangaupdates";
 import {
@@ -38,6 +39,7 @@ export interface ProviderClients {
 export function createProviderClients(
   config: ProviderConfig,
   database: () => AppDatabase | undefined,
+  aniList?: Pick<AniListClient, "getMediaDetail">,
 ): ProviderClients {
   // The database opens concurrently; until it is ready the reader uses MangaDex's default nodes.
   // One MAL-Sync client (and cache) serves the MangaDex mapping hint and the chapter mirror.
@@ -64,7 +66,20 @@ export function createProviderClients(
   const mirrorConfig = config.manga.media.find(
     (entry): entry is MangaChapterMirrorProvider => entry.kind === "chapter-mirror",
   );
-  if (mirrorConfig) clients.mangaMirror = new MangaMirrorClient(mirrorConfig, { mapping: malSync });
+  if (mirrorConfig)
+    clients.mangaMirror = new MangaMirrorClient(mirrorConfig, {
+      mapping: malSync,
+      // The title page asks for the same details, so this normally shares its request or copy.
+      titles:
+        aniList &&
+        (async (aniListId) => {
+          const detail = await aniList.getMediaDetail(aniListId, "MANGA");
+          return {
+            titles: [detail.titleEnglish, detail.titleRomaji],
+            synonyms: detail.synonyms,
+          };
+        }),
+    });
   if (isDatabaseEnabled(config, "manga", "mangaupdates"))
     clients.mangaUpdates = new MangaUpdatesClient();
   // Kitsu episode thumbnails ship in every build.

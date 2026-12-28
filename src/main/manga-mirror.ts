@@ -7,7 +7,7 @@ import type {
 } from "../shared/contracts";
 import { createBoundedCache } from "./anilist/cache";
 import { createRequestGate, type RequestGate } from "./anilist/request-queue";
-import type { MalSyncMapping } from "./malsync";
+import type { AniListTitles, MalSyncMapping } from "./malsync";
 import { pickMalSyncPage } from "./malsync";
 import { fillUrlTemplate, type MangaChapterMirrorProvider } from "./provider-config";
 import { PROVIDER_USER_AGENT, ProviderTransport } from "./provider-transport";
@@ -41,6 +41,8 @@ export interface MangaMirrorDeps {
   mapping: {
     getSitePages(aniListId: number, site: string, signal?: AbortSignal): Promise<MalSyncMapping>;
   };
+  /** AniList's names for a title; asked only when the mapping lists several pages it cannot settle. */
+  titles?: (aniListId: number) => Promise<AniListTitles>;
   fetcher?: Fetcher;
 }
 
@@ -102,7 +104,12 @@ export class MangaMirrorClient {
       this.config.mappingSite,
       signal,
     );
-    const series = pickMalSyncPage(mapping);
+    let series = pickMalSyncPage(mapping);
+    if (!series && mapping.pages.length > 1 && this.deps.titles) {
+      const titles = await this.deps.titles(aniListId);
+      signal?.throwIfAborted();
+      series = pickMalSyncPage(mapping, titles);
+    }
     if (!series) return [];
     const seriesId = series.identifier.toUpperCase();
     const cached = this.chapterListCache.get(seriesId);
@@ -206,10 +213,10 @@ export class MangaMirrorClient {
 /** "Chapter 12", "Ch. 12.5", "Episode 3" anywhere in a label. */
 const CHAPTER_LABEL = /\b(?:chapter|ch\.?|episode)\s*(\d{1,5}(?:\.\d{1,3})?)\b/i;
 /**
- * A series' own chapter naming, e.g. "Punch 196", "Official Scans 12", "Mag Version 240": a short
- * English name followed only by the chapter number.
+ * A series' own chapter naming, e.g. "Punch 196", "Official Scans 12", "File: 83": a short English
+ * name, optionally with a colon, followed only by the chapter number.
  */
-const NAMED_CHAPTER_LABEL = /^([A-Za-z][A-Za-z' -]{0,30}?)\s*#?(\d{1,5}(?:\.\d{1,3})?)$/;
+const NAMED_CHAPTER_LABEL = /^([A-Za-z][A-Za-z' -]{0,30}?)\s*:?\s*#?(\d{1,5}(?:\.\d{1,3})?)$/;
 /**
  * Numbered labels that are not regular English chapters: volumes, extras, separately numbered
  * editions (webcomic), and non-English chapter words such as German "Kapitel".
