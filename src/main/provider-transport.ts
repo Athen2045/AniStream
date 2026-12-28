@@ -19,6 +19,13 @@ export interface ProviderTransportOptions {
   redirect?: RequestRedirect;
 }
 
+/** How a caller's request waits: ahead of background ones, and until it is cancelled. */
+export interface RequestWait {
+  signal?: AbortSignal;
+  /** Something the viewer is waiting for now. */
+  priority?: boolean;
+}
+
 export interface ProviderRequestOptions extends RequestInit {
   dedupeKey?: string;
   /** Waits ahead of background requests in the gate (something the viewer is looking at). */

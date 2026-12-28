@@ -7,7 +7,6 @@ import type {
   AniListSearchPerson,
   AniStreamBridge,
   MoreCatalogItem,
-  MoreCatalogPage,
   MoreMediaType,
 } from "../../shared/contracts";
 import { moreTypesFor, type MoreBrowseFilters, type MoreSort } from "../../shared/more-filters";
@@ -32,7 +31,7 @@ export type SearchResults =
   | {
       kind: "more";
       items: MoreCatalogItem[];
-      /** Next page per type while filtered browsing has more. */
+      /** Next page per type while there is more. */
       next?: Partial<Record<MoreMediaType, number>>;
       /** The search these results answer (search results only, not Trending). */
       query?: string;
@@ -50,7 +49,28 @@ type SearchApi = Pick<
   | "getMalTrendingFallback"
   | "getAniListFilterOptions"
   | "getAniListPersonTitles"
+  | "cancelRequest"
 >;
+
+/**
+ * Runs one search request the main process can cancel: once React Query drops the search (newer
+ * typing or filters replaced it, or Search closed), it stops waiting for a provider slot.
+ */
+async function cancellable<T>(
+  api: SearchApi,
+  signal: AbortSignal,
+  ask: (requestId: string) => Promise<T>,
+): Promise<T> {
+  signal.throwIfAborted();
+  const requestId = `search:${crypto.randomUUID()}`;
+  const cancel = (): void => void api.cancelRequest(requestId).catch(() => undefined);
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    return await ask(requestId);
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
+}
 
 const PAGE_SIZE = 30;
 const TRENDING_SIZE = 16;
@@ -147,28 +167,28 @@ export interface SearchRequest {
 }
 
 /**
- * One search's results with "Show more" pages: AniList pages for Anime/Manga, TMDB's filtered
- * browse batches for Movies & TV with filters, or one TMDB search page per type otherwise.
+ * One search's results with "Show more" pages: AniList pages for Anime/Manga; for Movies & TV one
+ * TMDB page per type, from its filtered browse with filters or its title search without.
  */
 export function searchResultsQuery(request: SearchRequest, api: SearchApi = window.anistream) {
-  const { scope, query, filters, moreFilters, moreFiltered } = request;
+  const { scope, query, filters, moreFilters } = request;
   const filtersKey = scope === "MORE" ? JSON.stringify(moreFilters) : filterKey(filters);
   return infiniteQueryOptions({
     queryKey: ["search", "results", scope, query, filtersKey] as const,
-    initialPageParam: (moreFiltered
+    initialPageParam: (scope === "MORE"
       ? Object.fromEntries(moreTypesFor(moreFilters).map((type) => [type, 1]))
       : 1) as ResultsPageParam,
-    queryFn: async ({ pageParam }): Promise<SearchResults> => {
-      if (moreFiltered) {
+    queryFn: async ({ pageParam, signal }): Promise<SearchResults> => {
+      if (scope === "MORE") {
         const pages = typeof pageParam === "number" ? {} : pageParam;
-        const { items, next } = await browseMoreBatch(api, query, moreFilters, pages);
-        return { kind: "more", items, next, query };
+        return { kind: "more", ...(await loadMoreBatch(api, request, pages, signal)), query };
       }
-      if (scope === "MORE") return { ...(await searchMoreBoth(api, query)), query };
       const page = typeof pageParam === "number" ? pageParam : 1;
       return {
         ...toAniListResults(
-          await api.browseAniList(browseInput(scope, page, PAGE_SIZE, query, filters)),
+          await cancellable(api, signal, (id) =>
+            api.browseAniList(browseInput(scope, page, PAGE_SIZE, query, filters), id),
+          ),
         ),
         query,
       };
@@ -201,22 +221,24 @@ export function sameSearchEdited(previous: string, next: string): boolean {
   return head(previous).length === 2 && head(previous) === head(next);
 }
 
-/** Every loaded page as one list; More titles never repeat. */
+/** Every loaded page as one list; no title repeats when a provider's list shifts between pages. */
 export function mergeSearchPages(data: InfiniteData<SearchResults, unknown>): SearchResults {
   const [first, ...rest] = data.pages;
   if (!first) return { kind: "anilist", items: [], page: 1, hasNext: false };
   return rest.reduce<SearchResults>((merged, page) => {
-    if (merged.kind === "anilist" && page.kind === "anilist")
+    if (merged.kind === "anilist" && page.kind === "anilist") {
+      const seen = new Set(merged.items.map((item) => item.id));
       return {
         ...merged,
-        items: [...merged.items, ...page.items],
+        items: [...merged.items, ...page.items.filter((item) => !seen.has(item.id))],
         page: page.page,
         hasNext: page.hasNext,
       };
+    }
     if (merged.kind === "more" && page.kind === "more") {
       const seen = new Set(merged.items.map(moreKey));
       return {
-        kind: "more",
+        ...merged,
         items: [...merged.items, ...page.items.filter((item) => !seen.has(moreKey(item)))],
         next: page.next,
       };
@@ -238,15 +260,13 @@ export function didYouMeanQuery(
 ) {
   return queryOptions({
     queryKey: ["search", "did-you-mean", type, query] as const,
-    queryFn: async (): Promise<string | null> => {
+    queryFn: async ({ signal }): Promise<string | null> => {
       const first = query.split(/\s+/)[0] ?? "";
-      const page = await api.browseAniList({
-        type,
-        page: 1,
-        perPage: 15,
-        sort: "POPULARITY_DESC",
-        query: first,
-      });
+      const lookup = (text: string, perPage: number) =>
+        cancellable(api, signal, (id) =>
+          api.browseAniList({ type, page: 1, perPage, sort: "POPULARITY_DESC", query: text }, id),
+        );
+      const page = await lookup(first, 15);
       const fromAniList = closestTitle(
         query,
         page.items.map((item) => item.title),
@@ -254,11 +274,10 @@ export function didYouMeanQuery(
       if (fromAniList) return fromAniList;
       // Kitsu spells some titles differently from AniList ("Shippuuden"), and AniList matches whole
       // words, so a name is offered only once AniList finds something for it (at most two tries).
+      signal.throwIfAborted();
       const names = await api.getTitleSuggestions(type, query).catch(() => []);
       for (const name of closeTitles(query, names).slice(0, 2)) {
-        const found = await api
-          .browseAniList({ type, page: 1, perPage: 1, sort: "POPULARITY_DESC", query: name })
-          .catch(() => undefined);
+        const found = await lookup(name, 1).catch(() => undefined);
         if (found?.items.length) return name;
       }
       return null;
@@ -280,64 +299,59 @@ export function personTitlesQuery(
   });
 }
 
-/** One batch of filtered More pages (one per type) merged in the chosen order. */
-async function browseMoreBatch(
+/**
+ * One batch of More pages (one per type): the filtered browse merged in the chosen order, or a
+ * plain title search with the most voted first. A type that fails while the other answers keeps
+ * its page in `next`, so "Show more" asks for it again.
+ */
+async function loadMoreBatch(
   api: SearchApi,
-  query: string,
-  filters: MoreBrowseFilters,
+  { query, moreFilters: filters, moreFiltered }: SearchRequest,
   pages: Partial<Record<MoreMediaType, number>>,
+  signal: AbortSignal,
 ): Promise<{ items: MoreCatalogItem[]; next: Partial<Record<MoreMediaType, number>> }> {
   const types = (Object.keys(pages) as MoreMediaType[]).filter((type) => pages[type]);
   const responses = await Promise.allSettled(
     types.map((type) =>
-      api.browseMore({
-        type,
-        page: pages[type]!,
-        sort: filters.sort,
-        ...(query ? { query } : {}),
-        ...(filters.genre ? { genre: filters.genre } : {}),
-        ...(filters.language ? { language: filters.language } : {}),
-        ...(filters.year !== undefined ? { year: filters.year } : {}),
-        ...(filters.minScore !== undefined ? { minScore: filters.minScore } : {}),
-      }),
+      cancellable(api, signal, (id) =>
+        moreFiltered
+          ? api.browseMore(
+              {
+                type,
+                page: pages[type]!,
+                sort: filters.sort,
+                ...(query ? { query } : {}),
+                ...(filters.genre ? { genre: filters.genre } : {}),
+                ...(filters.language ? { language: filters.language } : {}),
+                ...(filters.year !== undefined ? { year: filters.year } : {}),
+                ...(filters.minScore !== undefined ? { minScore: filters.minScore } : {}),
+              },
+              id,
+            )
+          : api.searchMore(query, type, pages[type]!, id),
+      ),
     ),
   );
-  const fulfilled: Array<[MoreMediaType, MoreCatalogPage]> = [];
-  responses.forEach((response, index) => {
-    if (response.status === "fulfilled") fulfilled.push([types[index], response.value]);
-  });
-  if (!fulfilled.length) {
-    const failure = responses.find((response) => response.status === "rejected");
-    if (failure?.status === "rejected") throw failure.reason;
-  }
+  const failure = responses.find((response) => response.status === "rejected");
+  if (failure?.status === "rejected" && responses.every(({ status }) => status === "rejected"))
+    throw failure.reason;
   const next: Partial<Record<MoreMediaType, number>> = {};
-  for (const [type, page] of fulfilled)
-    if (page.pageInfo.hasNextPage) next[type] = page.pageInfo.currentPage + 1;
+  const lists: MoreCatalogItem[][] = [];
+  responses.forEach((response, index) => {
+    const type = types[index];
+    if (response.status === "rejected") {
+      next[type] = pages[type];
+      return;
+    }
+    const { items, pageInfo } = response.value;
+    lists.push(items);
+    if (pageInfo.hasNextPage) next[type] = pageInfo.currentPage + 1;
+  });
   return {
-    items: mergeMore(
-      fulfilled.map(([, page]) => page.items),
-      filters.sort,
-    ),
+    items: moreFiltered
+      ? mergeMore(lists, filters.sort)
+      : lists.flat().sort((a, b) => (b.voteCount ?? 0) - (a.voteCount ?? 0)),
     next,
-  };
-}
-
-/** One TMDB search page per type, the most voted first; one failing type still shows the other. */
-async function searchMoreBoth(api: SearchApi, query: string): Promise<SearchResults> {
-  const responses = await Promise.allSettled([
-    api.searchMore(query, "MOVIE", 1),
-    api.searchMore(query, "TV", 1),
-  ]);
-  const fulfilled = responses.flatMap((response) =>
-    response.status === "fulfilled" ? response.value.items : [],
-  );
-  if (!fulfilled.length) {
-    const failure = responses.find((response) => response.status === "rejected");
-    if (failure?.status === "rejected") throw failure.reason;
-  }
-  return {
-    kind: "more",
-    items: fulfilled.sort((a, b) => (b.voteCount ?? 0) - (a.voteCount ?? 0)),
   };
 }
 

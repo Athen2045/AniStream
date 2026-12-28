@@ -189,6 +189,7 @@ export const BROWSE_MEDIA_QUERY = `
     $sort: [MediaSort!]!
     $format: MediaFormat
     $status: MediaStatus
+    $statusNot: MediaStatus
     $season: MediaSeason
     $seasonYear: Int
     $startDateGreater: FuzzyDateInt
@@ -211,6 +212,7 @@ export const BROWSE_MEDIA_QUERY = `
         sort: $sort
         format: $format
         status: $status
+        status_not: $statusNot
         season: $season
         seasonYear: $seasonYear
         startDate_greater: $startDateGreater
@@ -242,6 +244,7 @@ export const SEARCH_MEDIA_QUERY = `
     $sort: [MediaSort!]!
     $format: MediaFormat
     $status: MediaStatus
+    $statusNot: MediaStatus
     $season: MediaSeason
     $seasonYear: Int
     $startDateGreater: FuzzyDateInt
@@ -264,6 +267,7 @@ export const SEARCH_MEDIA_QUERY = `
         sort: $sort
         format: $format
         status: $status
+        status_not: $statusNot
         season: $season
         seasonYear: $seasonYear
         startDate_greater: $startDateGreater

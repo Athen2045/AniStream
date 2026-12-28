@@ -1,3 +1,4 @@
+import { InfiniteQueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import type {
   AniListCatalogMedia,
@@ -49,6 +50,7 @@ function api(overrides: Partial<AniStreamBridge> = {}): Api {
     getMalTrendingFallback: vi.fn(),
     getAniListFilterOptions: vi.fn(),
     getAniListPersonTitles: vi.fn(),
+    cancelRequest: vi.fn(async () => undefined),
     ...overrides,
   } as unknown as Api;
 }
@@ -115,6 +117,79 @@ describe("search queries", () => {
     ];
     const merged = mergeSearchPages({ pages, pageParams: [] });
     expect(merged.items.map((item) => item.id)).toEqual([1, 2, 3]);
+  });
+
+  it("never repeats an anime or manga when AniList's list shifts between pages", () => {
+    const page = (number: number, ids: number[]): SearchResults => ({
+      kind: "anilist",
+      items: ids.map((id) => media(id)),
+      page: number,
+      hasNext: number < 2,
+    });
+    const merged = mergeSearchPages({ pages: [page(1, [1, 2]), page(2, [2, 3])], pageParams: [] });
+    expect(merged.items.map((item) => item.id)).toEqual([1, 2, 3]);
+    expect(merged).toMatchObject({ page: 2, hasNext: false });
+  });
+
+  const moreBatch = (type: string, page: number, pages: number) => ({
+    items: [{ ...more(page), type }],
+    pageInfo: {
+      currentPage: page,
+      totalPages: pages,
+      totalResults: pages,
+      hasNextPage: page < pages,
+    },
+  });
+
+  it("loads further pages of a plain Movies & TV search", async () => {
+    const searchMore = vi.fn(async (_query: string, type: string, page: number) =>
+      moreBatch(type, page, type === "MOVIE" ? 3 : 2),
+    );
+    const options = searchResultsQuery(
+      { ...request("star"), scope: "MORE" },
+      api({ searchMore } as unknown as Partial<AniStreamBridge>),
+    );
+    const data = await createAppQueryClient().fetchInfiniteQuery({ ...options, pages: 5 });
+    expect(searchMore.mock.calls.map(([, type, page]) => `${type} ${page}`)).toEqual([
+      "MOVIE 1",
+      "TV 1",
+      "MOVIE 2",
+      "TV 2",
+      "MOVIE 3",
+    ]);
+    expect(mergeSearchPages(data)).toMatchObject({ next: {}, query: "star" });
+    expect(mergeSearchPages(data).items).toHaveLength(5);
+  });
+
+  it("asks again for a type whose Show more failed", async () => {
+    let failed = false;
+    const browseMore = vi.fn(async ({ type, page }: { type: string; page: number }) => {
+      if (type === "TV" && page === 2 && !failed) {
+        failed = true;
+        throw new Error("timeout");
+      }
+      return moreBatch(type, page, 3);
+    });
+    const options = searchResultsQuery(
+      {
+        ...request(""),
+        scope: "MORE",
+        moreFilters: { sort: "popular", year: 2020 },
+        moreFiltered: true,
+      },
+      api({ browseMore } as unknown as Partial<AniStreamBridge>),
+    );
+    const data = await createAppQueryClient().fetchInfiniteQuery({ ...options, pages: 4 });
+    expect(browseMore.mock.calls.map(([{ type, page }]) => `${type} ${page}`)).toEqual([
+      "MOVIE 1",
+      "TV 1",
+      "MOVIE 2",
+      "TV 2",
+      "MOVIE 3",
+      "TV 2",
+      "TV 3",
+    ]);
+    expect(mergeSearchPages(data).items).toHaveLength(6);
   });
 
   it("shows the section's own Trending under an empty field without asking AniList again", async () => {
@@ -205,5 +280,61 @@ describe("search queries", () => {
     await expect(
       createAppQueryClient().fetchQuery(didYouMeanQuery("ANIME", "Frierne", bridge)),
     ).resolves.toBeNull();
+  });
+
+  /** A bridge whose searches never answer, and the ID each one was sent with. */
+  const waiting = () => {
+    const ids: Array<[string, string]> = [];
+    const never = (label: string, id?: string) => {
+      ids.push([label, id!]);
+      return new Promise<never>(() => undefined);
+    };
+    const bridge = api({
+      browseAniList: vi.fn((input, id) => never(input.query ?? "", id)),
+      searchMore: vi.fn((query, type, _page, id) => never(`${query} ${type}`, id)),
+    });
+    return { bridge, ids, cancelled: () => vi.mocked(bridge.cancelRequest).mock.calls.flat() };
+  };
+
+  it("cancels the search that newer typing replaced, and only that one", async () => {
+    const { bridge, ids, cancelled } = waiting();
+    const options = (query: string) => searchResultsQuery(request(query), bridge);
+    const observer = new InfiniteQueryObserver(createAppQueryClient(), options("One Pi"));
+    const stop = observer.subscribe(() => undefined);
+    await vi.waitFor(() => expect(ids).toHaveLength(1));
+    expect(cancelled()).toEqual([]);
+
+    observer.setOptions(options("One Piece"));
+    await vi.waitFor(() => expect(ids).toHaveLength(2));
+    expect(ids.map(([query]) => query)).toEqual(["One Pi", "One Piece"]);
+    expect(cancelled()).toEqual([ids[0][1]]);
+
+    // Leaving Search drops the last one too.
+    stop();
+    expect(cancelled()).toEqual([ids[0][1], ids[1][1]]);
+  });
+
+  it("cancels both halves of a Movies & TV search", async () => {
+    const { bridge, ids, cancelled } = waiting();
+    const options = searchResultsQuery({ ...request("dune"), scope: "MORE" }, bridge);
+    const stop = new InfiniteQueryObserver(createAppQueryClient(), options).subscribe(
+      () => undefined,
+    );
+    await vi.waitFor(() => expect(ids).toHaveLength(2));
+    stop();
+    expect(cancelled()).toEqual(ids.map(([, id]) => id));
+    expect(new Set(cancelled()).size).toBe(2);
+  });
+
+  it("cancels nothing once a search has answered", async () => {
+    const bridge = api();
+    const observer = new InfiniteQueryObserver(
+      createAppQueryClient(),
+      searchResultsQuery(request("Frieren"), bridge),
+    );
+    const stop = observer.subscribe(() => undefined);
+    await vi.waitFor(() => expect(observer.getCurrentResult().isSuccess).toBe(true));
+    stop();
+    expect(bridge.cancelRequest).not.toHaveBeenCalled();
   });
 });

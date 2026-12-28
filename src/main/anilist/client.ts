@@ -13,12 +13,14 @@ import type {
   UpdateAniListEntryInput,
 } from "../../shared/contracts";
 import { createBoundedCache } from "./cache";
+import type { RequestWait } from "../provider-transport";
 import { loadPersonalAiring } from "./personal-airing";
 import { loadAiringSchedule } from "./airing-schedule";
 import { normalizeFilterOptions } from "./filter-options";
 import {
   FILTER_KEYS,
   parseBrowseFilters,
+  releasedOnly,
   type AniListFilterOptions,
 } from "../../shared/anilist-filters";
 import {
@@ -105,6 +107,8 @@ const MANGA_KIND_CACHE_TTL_MS = 24 * 60 * 60_000;
 // Used only when AniList's 429 response has no Retry-After header to honor.
 const DEFAULT_RATE_LIMIT_PAUSE_MS = 60_000;
 const MAX_RATE_LIMIT_PAUSE_MS = 10 * 60_000;
+/** Below any real FuzzyDateInt (YYYYMMDD); asking for more leaves undated titles out. */
+const FIRST_DATE = 10_000_000;
 const AUTHORIZATION_TIMEOUT_MS = 5 * 60_000;
 const REQUEST_TIMEOUT_MS = 20_000;
 
@@ -417,7 +421,7 @@ export class AniListClient {
 
   public async browseMedia(
     input: BrowseAniListInput,
-    signal?: AbortSignal,
+    wait: RequestWait = {},
   ): Promise<AniListCatalogPage> {
     if (input.type !== "ANIME" && input.type !== "MANGA") {
       throw new Error("Invalid media type.");
@@ -460,6 +464,12 @@ export class AniListClient {
     // AniList's seasonYear describes anime seasons; a manga's year is its start date.
     const animeYear = input.type === "ANIME" ? filters.year : undefined;
     const mangaYear = input.type === "MANGA" ? filters.year : undefined;
+    // FuzzyDateInt is YYYYMMDD; YYYY0000 marks a year-only date, so bound just outside it.
+    const yearFrom = mangaYear === undefined ? undefined : mangaYear * 10_000 - 1;
+    const yearTo = mangaYear === undefined ? undefined : (mangaYear + 1) * 10_000;
+    // AniList lists undated titles (mostly cancelled ones) first by date, so "Newest" also asks
+    // for a real date, up to today.
+    const released = sort === "START_DATE_DESC" && releasedOnly(filters);
     // A first page of a text search also asks for the other section's matches and matching
     // characters and studios, in the same request (no extra AniList call).
     const withExtras = Boolean(query) && input.page === 1;
@@ -475,17 +485,19 @@ export class AniListClient {
         sort: [sort],
         format: filters.format,
         status: filters.status,
+        statusNot: released ? "NOT_YET_RELEASED" : undefined,
         season: filters.season,
         seasonYear: animeYear,
-        // FuzzyDateInt is YYYYMMDD; YYYY0000 marks a year-only date, so bound just outside it.
-        startDateGreater: mangaYear === undefined ? undefined : mangaYear * 10_000 - 1,
-        startDateLesser: mangaYear === undefined ? undefined : (mangaYear + 1) * 10_000,
+        startDateGreater: released ? Math.max(yearFrom ?? 0, FIRST_DATE) : yearFrom,
+        startDateLesser: released ? Math.min(yearTo ?? Infinity, dayAfter(new Date())) : yearTo,
         countryOfOrigin: filters.country,
         tag: filters.tag,
-        averageScoreGreater: filters.minScore,
+        // AniList only offers "greater than"; "8+" includes 80 itself.
+        averageScoreGreater: filters.minScore === undefined ? undefined : filters.minScore - 1,
       },
       cacheKey,
-      signal,
+      wait.signal,
+      wait.priority,
     );
     const page = normalizeCatalogPage(response.Page, input.type);
     if (withExtras && query) page.searchExtras = normalizeSearchExtras(response, query, input.type);
@@ -507,6 +519,7 @@ export class AniListClient {
       { id },
       cacheKey,
       signal,
+      true,
     );
     return normalizePersonTitles(kind === "character" ? response.Character : response.Studio, type);
   }
@@ -697,6 +710,7 @@ export class AniListClient {
     variables: Record<string, unknown> = {},
     dedupeKey?: string,
     signal?: AbortSignal,
+    priority = false,
   ): Promise<T> {
     const headers: Record<string, string> = {
       Accept: "application/json",
@@ -714,12 +728,15 @@ export class AniListClient {
           body: JSON.stringify({ query, variables }),
           signal: deadline,
         }).catch((error: unknown) => {
+          // The caller cancelled; AniList is not at fault, and whoever shares the request reruns it.
+          if (signal?.aborted) throw error;
           throw asUnavailable(error);
         });
 
         return this.parseGraphQlResponse<T>(response);
       },
       deadline,
+      { priority },
     );
   }
 
@@ -854,4 +871,10 @@ function callbackState(callbackUrl: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The next day as AniList's FuzzyDateInt, an exclusive bound for "up to today". */
+function dayAfter(now: Date): number {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return day.getFullYear() * 10_000 + (day.getMonth() + 1) * 100 + day.getDate();
 }

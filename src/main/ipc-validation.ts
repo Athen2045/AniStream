@@ -58,6 +58,13 @@ function argsOfLength(value: unknown[], length: number): unknown[] {
   return value;
 }
 
+/** Arguments followed by an optional ID the window can cancel the request by. */
+function argsWithRequestId(value: unknown[], length: number): [unknown[], string | undefined] {
+  if (value.length !== length && value.length !== length + 1) fail();
+  const requestId = value[length];
+  return [value.slice(0, length), requestId === undefined ? undefined : asRequestId(requestId)];
+}
+
 function asRecord(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) fail();
   return value as Record<string, unknown>;
@@ -506,8 +513,8 @@ export const ipcArgValidators: IpcArgValidatorMap = {
     return [kind, asPositiveInt(id), asMediaType(type)];
   },
   "anilist:browse": (value) => {
-    const [input] = argsOfLength(value, 1);
-    return [browseAniListInput(input)];
+    const [[input], requestId] = argsWithRequestId(value, 1);
+    return [browseAniListInput(input), requestId];
   },
   "anilist:media-by-ids": (value) => {
     const [ids, type] = argsOfLength(value, 2);
@@ -627,7 +634,7 @@ export const ipcArgValidators: IpcArgValidatorMap = {
     return [asMoreMediaType(type), asPositiveInt(page)];
   },
   "more:browse": (value) => {
-    const [input] = argsOfLength(value, 1);
+    const [[input], requestId] = argsWithRequestId(value, 1);
     const record = asRecord(input);
     const sort = record.sort;
     if (sort !== "popular" && sort !== "rated" && sort !== "newest") fail();
@@ -660,13 +667,13 @@ export const ipcArgValidators: IpcArgValidatorMap = {
       parsed.minScore = score;
     }
     if (parsed.page > 500) fail();
-    return [parsed];
+    return [parsed, requestId];
   },
   "more:search": (value) => {
-    const [query, type, page] = argsOfLength(value, 3);
+    const [query, type, page, requestId] = argsOfLength(value, 4);
     const normalized = asString(query).trim();
     if (!normalized || normalized.length > 100) fail();
-    return [normalized, asMoreMediaType(type), asPositiveInt(page)];
+    return [normalized, asMoreMediaType(type), asPositiveInt(page), asRequestId(requestId)];
   },
   "more:detail": (value) => {
     const [id, type, priority] = argsOfLength(value, 3);

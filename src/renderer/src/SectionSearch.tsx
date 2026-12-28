@@ -253,7 +253,7 @@ export function SectionSearch({
     if (!resultsQuery.isFetching) void resultsQuery.fetchNextPage();
   };
 
-  const remember = (): void => addRecentSearch(scope, query, rememberSearches);
+  const remember = (): void => addRecentSearch(scope, query);
 
   const toggleMore = (item: MoreCatalogItem): void => {
     const saved = !savedMore.has(moreKey(item));
@@ -423,10 +423,13 @@ export function SectionSearch({
           role="search"
           onSubmit={(event) => {
             event.preventDefault();
-            if (topAniList) {
+            // Only the answer to what is typed now opens; the previous search's top result, still
+            // on screen while the next one loads, does not.
+            const answered = !pending && query.trim() === shownQuery;
+            if (answered && topAniList) {
               remember();
               onOpenMedia(topAniList);
-            } else if (topMore) {
+            } else if (answered && topMore) {
               remember();
               onOpenMore(topMore);
             } else submitAll();

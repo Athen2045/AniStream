@@ -353,6 +353,64 @@ describe("More search filters", () => {
     ).toEqual([]);
     expect(urls.length).toBe(before);
   });
+
+  const listed = (results: unknown[], total_pages: number) =>
+    jsonResponse({ page: 1, total_pages, total_results: 1_000, results });
+
+  it("keeps offering more when a filter matches more pages than TMDB serves", async () => {
+    const client = new TmdbClient("test-token", async () => listed([movie(1, {})], 1_001));
+    const browse = (page: number) =>
+      client.browse({ type: "MOVIE", page, genre: "Drama", sort: "popular" });
+    expect((await browse(1)).pageInfo).toMatchObject({ totalPages: 500, hasNextPage: true });
+    expect((await browse(500)).pageInfo.hasNextPage).toBe(false);
+  });
+
+  it("shows every match of the title search pages it read", async () => {
+    // 11 matches on page 1 (one short of enough) and 20 on page 2.
+    const client = new TmdbClient("test-token", async (input) => {
+      const number = Number(new URL(String(input)).searchParams.get("page"));
+      return listed(
+        Array.from({ length: 20 }, (_, index) =>
+          movie(number * 100 + index, { genre_ids: number === 1 && index >= 11 ? [35] : [18] }),
+        ),
+        3,
+      );
+    });
+    const result = await client.browse({
+      type: "MOVIE",
+      page: 1,
+      query: "home",
+      genre: "Drama",
+      sort: "popular",
+    });
+    expect(result.items).toHaveLength(31);
+    expect(result.pageInfo).toMatchObject({ currentPage: 2, hasNextPage: true });
+  });
+
+  it("keeps Newest to released titles, unless a coming year is chosen", async () => {
+    const year = new Date().getFullYear();
+    const urls: URL[] = [];
+    const client = new TmdbClient("test-token", async (input) => {
+      urls.push(new URL(String(input)));
+      return listed(
+        [
+          movie(1, {}),
+          movie(2, { release_date: `${year + 1}-06-01` }),
+          movie(3, { release_date: "" }),
+        ],
+        1,
+      );
+    });
+    const newest = { type: "MOVIE", page: 1, sort: "newest" } as const;
+    await client.browse(newest);
+    await client.browse({ ...newest, year: year + 1 });
+    expect(urls[0].searchParams.has("primary_release_date.lte")).toBe(true);
+    expect(urls[1].searchParams.has("primary_release_date.lte")).toBe(false);
+    const ids = async (extra: { year?: number }) =>
+      (await client.browse({ ...newest, query: "home", ...extra })).items.map((item) => item.id);
+    expect(await ids({})).toEqual([1]);
+    expect(await ids({ year: year + 1 })).toEqual([2]);
+  });
 });
 
 describe("TMDB film series and catalog genres", () => {

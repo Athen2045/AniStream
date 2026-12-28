@@ -87,6 +87,8 @@ jobs:
         run: npm ci --legacy-peer-deps
 
       - name: Verify Windows-compatible source
+        # bash stops at the first failing command; PowerShell reports only the last one.
+        shell: bash
         run: |
           npm run typecheck
           npm run lint

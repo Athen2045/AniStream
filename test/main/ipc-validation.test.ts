@@ -6,6 +6,19 @@ import {
 } from "../../src/shared/resume-validation";
 
 describe("IPC argument validation", () => {
+  it("takes a search's cancel ID and refuses a malformed one", () => {
+    const anime = { type: "ANIME", page: 1 };
+    expect(ipcArgValidators["anilist:browse"]([anime, "search:1a-2b"])[1]).toBe("search:1a-2b");
+    // Rows and tiles send none (the bridge passes undefined).
+    expect(ipcArgValidators["anilist:browse"]([anime, undefined])[1]).toBeUndefined();
+    const movies = { type: "MOVIE", page: 1, sort: "popular" };
+    expect(ipcArgValidators["more:browse"]([movies, "search:3"])[1]).toBe("search:3");
+    expect(() => ipcArgValidators["anilist:browse"]([anime, "a b"])).toThrow(/malformed/);
+    expect(() => ipcArgValidators["more:browse"]([movies, 5])).toThrow(/malformed/);
+    expect(() => ipcArgValidators["anilist:browse"]([anime, "a", "b"])).toThrow(/malformed/);
+    expect(() => ipcArgValidators["more:search"](["dune", "MOVIE", 1])).toThrow(/malformed/);
+  });
+
   it("bounds production recommendation feedback and impressions", () => {
     expect(ipcArgValidators["discovery:for-you"](["ANIME"])).toEqual(["ANIME"]);
     expect(() =>
@@ -202,10 +215,11 @@ describe("IPC argument validation", () => {
 
   it("validates More catalog and player arguments", () => {
     expect(ipcArgValidators["more:trending"](["MOVIE", 1])).toEqual(["MOVIE", 1]);
-    expect(ipcArgValidators["more:search"](["Inception", "MOVIE", 1])).toEqual([
+    expect(ipcArgValidators["more:search"](["Inception", "MOVIE", 1, "search:1"])).toEqual([
       "Inception",
       "MOVIE",
       1,
+      "search:1",
     ]);
     expect(
       ipcArgValidators["more:player-prepare"]([
@@ -236,7 +250,9 @@ describe("IPC argument validation", () => {
       ).toThrow(/malformed/);
     expect(ipcArgValidators["more:player-release"]([])).toEqual([]);
     expect(() => ipcArgValidators["more:player-release"](["x"])).toThrow(/malformed/);
-    expect(() => ipcArgValidators["more:search"](["", "MOVIE", 1])).toThrow(/malformed/);
+    expect(() => ipcArgValidators["more:search"](["", "MOVIE", 1, "search:1"])).toThrow(
+      /malformed/,
+    );
   });
 
   it("validates More seasons and local library arguments", () => {

@@ -1,2 +1,5 @@
+# LF everywhere, so Prettier also passes on Windows checkouts (CI runners use autocrlf).
+* text=auto eol=lf
+
 # Test video segments for the own player UI tests.
 test/ui/fixtures/stream/*.bin binary

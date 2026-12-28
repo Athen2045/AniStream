@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBrowseFilters } from "../../src/shared/anilist-filters";
+import { parseBrowseFilters, releasedOnly } from "../../src/shared/anilist-filters";
 import { normalizeFilterOptions } from "../../src/main/anilist/filter-options";
 
 const NOW = new Date(2026, 9, 6);
@@ -82,5 +82,17 @@ describe("AniList filter options", () => {
       genres: [],
       tags: [],
     });
+  });
+});
+
+describe("Newest", () => {
+  it("shows coming titles only for a status, year or season still ahead", () => {
+    expect(releasedOnly({}, NOW)).toBe(true);
+    expect(releasedOnly({ year: 2026 }, NOW)).toBe(true);
+    expect(releasedOnly({ year: 2027 }, NOW)).toBe(false);
+    expect(releasedOnly({ status: "NOT_YET_RELEASED" }, NOW)).toBe(false);
+    const march = new Date(2026, 2, 1);
+    expect(releasedOnly({ year: 2026, season: "WINTER" }, march)).toBe(true);
+    expect(releasedOnly({ year: 2026, season: "FALL" }, march)).toBe(false);
   });
 });

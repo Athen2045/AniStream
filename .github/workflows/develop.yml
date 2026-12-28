@@ -45,6 +45,8 @@ jobs:
         run: npm ci
 
       - name: Run development checks
+        # bash stops at the first failing command; PowerShell reports only the last one.
+        shell: bash
         run: |
           npm run typecheck
           npm run lint
@@ -69,10 +71,11 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
 
       - name: Verify preview installer
-        shell: pwsh
+        # bash stops at the first failing command; PowerShell reports only the last one.
+        shell: bash
         run: |
           npm run check:packaged-preload -- dist/win-unpacked/resources/app.asar
-          $version = node -p "require('./package.json').version"
+          version="$(node -p "require('./package.json').version")"
           npm run check:win-installer -- "dist/AniStream.Setup.$version.exe"
 
       - name: Upload development installer

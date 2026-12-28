@@ -20,6 +20,7 @@ import {
   MORE_SCORE_STEPS,
   MORE_SORT_LABELS,
   MORE_YEAR_MIN,
+  withMoreType,
   type MoreBrowseFilters,
   type MoreSort,
 } from "../../shared/more-filters";
@@ -260,7 +261,7 @@ export function SearchFiltersPanel(props: Props): React.JSX.Element {
                   { value: "TV", label: "Shows" },
                 ],
                 draftMore.type,
-                (type) => setMore("type", type),
+                (type) => setDraftMore((current) => withMoreType(current, type)),
               )}
               {chips(
                 "Genre",

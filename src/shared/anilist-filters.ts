@@ -37,7 +37,7 @@ export interface AniListBrowseFilters {
   country?: AniListCountryFilter;
   /** Exact AniList tag name. */
   tag?: string;
-  /** AniList average score (0–100) the title must exceed. */
+  /** AniList average score (0–100) the title must at least have. */
   minScore?: number;
 }
 
@@ -115,6 +115,25 @@ export function parseBrowseFilters(
     filters.minScore = minScore;
   }
   return filters;
+}
+
+/** The month a season starts in (winter counts from January). */
+const SEASON_START_MONTH: Record<AniListSeasonFilter, number> = {
+  WINTER: 1,
+  SPRING: 4,
+  SUMMER: 7,
+  FALL: 10,
+};
+
+/**
+ * Whether "Newest" keeps to released titles: always, unless the filters ask for a status or for a
+ * year or season still to come.
+ */
+export function releasedOnly(filters: AniListBrowseFilters, now = new Date()): boolean {
+  if (filters.status !== undefined) return false;
+  if (filters.year === undefined || filters.year < now.getFullYear()) return true;
+  if (filters.year > now.getFullYear()) return false;
+  return !filters.season || SEASON_START_MONTH[filters.season] <= now.getMonth() + 1;
 }
 
 /** Genres and non-adult tags offered by the filter drawer. */

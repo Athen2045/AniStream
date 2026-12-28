@@ -1115,7 +1115,11 @@ export interface AniStreamBridge {
   logoutAniList(): Promise<void>;
   getCachedAniListDashboard(): Promise<AniListDashboard | undefined>;
   getAniListDashboard(): Promise<AniListDashboard>;
-  browseAniList(input: BrowseAniListInput): Promise<AniListCatalogPage>;
+  /**
+   * `requestId` marks a search the viewer is waiting for (here, `searchMore` and `browseMore`): it
+   * goes ahead of background requests, and `cancelRequest` ends it.
+   */
+  browseAniList(input: BrowseAniListInput, requestId?: string): Promise<AniListCatalogPage>;
   /** Typo-tolerant title names for Search's "did you mean" (empty when unavailable). */
   getTitleSuggestions(type: AniListMediaType, query: string): Promise<string[]>;
   /** Titles of one type a search's character appears in, or its studio made. */
@@ -1149,9 +1153,17 @@ export interface AniStreamBridge {
   getAiringSchedule(input: AiringScheduleInput): Promise<AiringSchedule>;
   getLatestMangaUpdates(page: number): Promise<LatestUpdatesPage<LatestMangaUpdate>>;
   getMoreTrending(type: MoreMediaType, page: number): Promise<MoreCatalogPage>;
-  searchMore(query: string, type: MoreMediaType, page: number): Promise<MoreCatalogPage>;
+  searchMore(
+    query: string,
+    type: MoreMediaType,
+    page: number,
+    requestId: string,
+  ): Promise<MoreCatalogPage>;
   /** Filtered More browsing/search (see `shared/more-filters`). */
-  browseMore(input: import("./more-filters").MoreBrowseInput): Promise<MoreCatalogPage>;
+  browseMore(
+    input: import("./more-filters").MoreBrowseInput,
+    requestId?: string,
+  ): Promise<MoreCatalogPage>;
   /** `priority`: shown now (hero slide, open title page), so it is fetched ahead of background work. */
   getMoreDetail(id: number, type: MoreMediaType, priority?: boolean): Promise<MoreDetail>;
   getMoreSeason(id: number, season: number): Promise<MoreSeasonDetail>;
