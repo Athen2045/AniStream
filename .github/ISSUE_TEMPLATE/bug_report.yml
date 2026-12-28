@@ -19,7 +19,7 @@ body:
     attributes:
       label: AniStream version
       description: Shown under Settings → Updates.
-      placeholder: "2.0.0"
+      placeholder: "2.3.0"
     validations:
       required: true
 

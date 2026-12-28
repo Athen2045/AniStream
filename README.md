@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/Athen2045/AniStream/releases/latest">Download</a> |
-  <a href=".github/releases/v2.2.4.md">Release notes</a> |
+  <a href=".github/releases/v2.3.0.md">Release notes</a> |
   <a href="CHANGELOG.md">Changelog</a> |
   <a href="LEGAL.md">Copyright</a> |
   <a href="LICENSE">Apache-2.0</a>
@@ -61,12 +61,12 @@ computer, and you can connect AniList or Simkl to sync your lists if you want to
 - **Read manga without the clutter.** A fullscreen reader that remembers your page, chapters
   grouped by volume, and quick shortcuts for chapters, fit and fullscreen. Download chapters at
   original quality to read offline, sharing the same storage limit as episodes.
-- **Movies and shows too.** The More section brings trending films and series, season grids and
-  your own watch list.
+- **Movies and shows too.** Movies & TV brings trending films and series, season grids and your own
+  watch list.
 - **Recommendations that get you.** For You learns from what you watch and read, right on your
   device, and works without an account. Mark a title **Not interested** and it listens.
-- **Never miss an episode.** An airing schedule, a "Ready for you" list of new episodes and
-  chapters, and an **Up Next** queue you can save as playlists.
+- **Never miss an episode.** A week-at-a-glance airing schedule, a "Ready for you" row of new
+  episodes and chapters, and an **Up Next** queue you can save as playlists.
 - **Find anything fast.** One search for Anime, Manga, or Movies & TV, with results as you type,
   filters, and "Did you mean" for typos.
 - **Your lists, your choice.** Track progress locally, or sync with AniList (anime and manga) and
@@ -109,18 +109,16 @@ Download the installer for your platform from the
 
 | Platform | File                        | Requires                           |
 | -------- | --------------------------- | ---------------------------------- |
-| Windows  | `AniStream.Setup.2.2.4.exe` | Windows 10 or 11, x64              |
-| macOS    | `AniStream-2.2.4-arm64.dmg` | macOS 13 or newer on Apple Silicon |
+| Windows  | `AniStream.Setup.2.3.0.exe` | Windows 10 or 11, x64              |
+| macOS    | `AniStream-2.3.0-arm64.dmg` | macOS 13 or newer on Apple Silicon |
 
-> [!WARNING]
-> **Known issue on Mac:** version 2.2.4 can show _"AniStream" is damaged and can't be opened_. Your
-> Mac is fine and your download isn't corrupted: we packaged the Mac app incorrectly. Downloading
-> 2.2.4 again won't help, and **Open Anyway** may not appear. Click **Cancel** and wait for the next
-> version, which includes the fix. Windows is not affected.
+> [!NOTE]
+> **Saw _"AniStream" is damaged and can't be opened_ on your Mac?** Versions 2.0.1 to 2.2.4 were
+> packaged incorrectly. Delete that copy and install 2.3.0 or newer. Windows is not affected.
 
-Both installers are unsigned. On Windows, select **More info → Run anyway** if SmartScreen warns
-you. On macOS, open **System Settings → Privacy & Security** and choose **Open Anyway** after the
-first launch. Each release includes a `SHA256SUMS.txt` file to verify your download, and from
+Neither app is signed by a registered publisher yet. On Windows, select **More info → Run anyway**
+if SmartScreen warns you. On macOS, open **System Settings → Privacy & Security** and choose **Open
+Anyway** after the first launch. Each release includes a `SHA256SUMS.txt` file to verify your download, and from
 2.2.2 each installer is attested to the release workflow that built it:
 `gh attestation verify AniStream.Setup.<version>.exe --repo Athen2045/AniStream`.
 
