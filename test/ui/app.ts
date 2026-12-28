@@ -225,18 +225,39 @@ export const FIXTURE_MEMBER = {
   mangaCount: 0,
   chaptersRead: 0,
   volumesRead: 0,
+  about: "Creator of[ AniStream](https://anistream.example)<br>and more",
 };
 
 /**
  * A `launchApp({ setup })` step: answers the window's AniList sign-in and library calls with a
- * signed-in fixture member and empty lists, so member-only screens (Profile, library) can be
+ * signed-in fixture member with 60 anime on the list, so member-only screens (Profile, library) can be
  * tested. The main process itself stays signed out.
  */
 export async function stubMember(app: ElectronApplication): Promise<void> {
   await app.evaluate(({ ipcMain }, profile) => {
+    // Enough titles for the page to scroll.
+    const entries = Array.from({ length: 60 }, (_, index) => ({
+      id: index + 1,
+      status: "CURRENT",
+      score: 0,
+      progress: 1,
+      repeat: 0,
+      updatedAt: 1_790_000_000 - index,
+      media: {
+        id: 7_100_001 + index,
+        type: "ANIME",
+        title: `Fixture Library ${index + 1}`,
+        coverUrl: "https://img.anilist.example/library.jpg",
+        format: "TV",
+        status: "FINISHED",
+        totalProgress: 12,
+        genres: [],
+        siteUrl: `https://anilist.co/anime/${7_100_001 + index}`,
+      },
+    }));
     const dashboard = {
       profile,
-      animeLists: [],
+      animeLists: [{ name: "Watching", isCustomList: false, entries }],
       mangaLists: [],
       fetchedAt: new Date().toISOString(),
     };

@@ -150,6 +150,7 @@ export function SimklProfileView({
       </header>
 
       <nav className="title-tabs profile-tabs" aria-label="Profile sections">
+        <span className="title-tabs-cover" aria-hidden="true" />
         {(
           [
             ["MOVIE", "Movies"],

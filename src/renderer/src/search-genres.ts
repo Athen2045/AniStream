@@ -35,27 +35,41 @@ export const GENRE_TILES: Record<SearchScope, ReadonlyArray<{ genre: string }>> 
   ],
 };
 
+/** The tiles Trending leaves with no poster or a lone one; none while Trending is still loading or unavailable. */
+export function genresShortOfArtwork(
+  scope: SearchScope,
+  trending: SearchResults | undefined,
+): string[] {
+  if (!trending?.items.length) return [];
+  const art = genreArtwork(scope, trending);
+  return GENRE_TILES[scope].flatMap((tile) =>
+    (art.get(tile.genre)?.length ?? 0) > 1 ? [] : [tile.genre],
+  );
+}
+
 /** Posters fanned on each genre tile. */
 export const GENRE_POSTERS = 3;
 
 /**
  * Posters for each genre tile: up to three trending titles of that genre, never one already shown
- * on an earlier tile (fewer rather than a repeat).
+ * on an earlier tile (fewer rather than a repeat). `fill` holds popular titles for the genres
+ * Trending lacks; trending ones always come first.
  */
 export function genreArtwork(
   scope: SearchScope,
   trending: SearchResults | undefined,
+  fill: ReadonlyArray<AniListCatalogMedia | MoreCatalogItem> = [],
 ): Map<string, string[]> {
   const art = new Map<string, string[]>();
   const used = new Set<string>();
   const items: Array<{ genres: readonly string[]; poster?: string }> =
     trending?.kind === "anilist"
-      ? trending.items.map((item: AniListCatalogMedia) => ({
+      ? [...trending.items, ...(fill as AniListCatalogMedia[])].map((item) => ({
           genres: item.genres,
           poster: item.coverUrl,
         }))
       : trending?.kind === "more"
-        ? trending.items.map((item: MoreCatalogItem) => ({
+        ? [...trending.items, ...(fill as MoreCatalogItem[])].map((item) => ({
             // TMDB names the genre "Science Fiction"; the filter calls it "Sci-Fi".
             genres: item.genres.map((genre) => (genre === "Science Fiction" ? "Sci-Fi" : genre)),
             poster: item.posterUrl,

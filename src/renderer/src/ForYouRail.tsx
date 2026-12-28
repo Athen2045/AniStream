@@ -101,23 +101,26 @@ export function ForYouRail({
           <div>
             <h2>For You</h2>
           </div>
-          <button
-            className="for-you-refresh"
-            type="button"
-            disabled={state.loading || state.busy}
-            onClick={() => {
-              setRefreshSpin((spin) => spin + 1);
-              state.refresh();
-            }}
-          >
-            <RefreshCw
-              key={refreshSpin}
-              size={15}
-              className={refreshSpin ? "refresh-spin-once" : undefined}
-              aria-hidden="true"
-            />
-            {state.loading ? (state.feed ? "Refreshing…" : "Loading…") : "Refresh"}
-          </button>
+          {/* While the feed still learns there is nothing to refresh. */}
+          {state.error || (state.feed && state.feed.status !== "learning") ? (
+            <button
+              className="for-you-refresh"
+              type="button"
+              disabled={state.loading || state.busy}
+              onClick={() => {
+                setRefreshSpin((spin) => spin + 1);
+                state.refresh();
+              }}
+            >
+              <RefreshCw
+                key={refreshSpin}
+                size={15}
+                className={refreshSpin ? "refresh-spin-once" : undefined}
+                aria-hidden="true"
+              />
+              {state.loading ? (state.feed ? "Refreshing…" : "Loading…") : "Refresh"}
+            </button>
+          ) : null}
         </div>
         {state.error ? (
           <p role="alert" className="latest-updates-error">

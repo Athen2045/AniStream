@@ -469,6 +469,17 @@ html[data-motion="reduce"] .anime-head-art .anime-head-backdrop {
   z-index: 1;
   inset: 0;
 }
+/* The artwork clips its button's outline and the row clips one around the artwork, so the keyboard
+   focus ring sits just inside the picture. */
+.anime-continue-art:has(.rail-art-hit:focus-visible)::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border: 3px solid var(--focus-ring);
+  border-radius: inherit;
+  pointer-events: none;
+}
 .anime-continue-progress {
   position: absolute;
   z-index: 2;
@@ -610,6 +621,7 @@ html[data-motion="reduce"] .anime-head-art .anime-head-backdrop {
   display: flex;
   align-items: flex-end;
   gap: 16px;
+  margin-bottom: 24px;
 }
 .downloads-settings-button {
   display: inline-flex;

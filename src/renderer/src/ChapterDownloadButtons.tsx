@@ -188,6 +188,7 @@ export function MangaDownloadButton({
             <dialog
               ref={dialog}
               className="download-dialog"
+              data-world="manga"
               aria-labelledby={titleId}
               onClose={() => setOpen(false)}
               onClick={(event) => {

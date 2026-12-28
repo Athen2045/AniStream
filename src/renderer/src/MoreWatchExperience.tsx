@@ -400,6 +400,7 @@ export function MoreWatchExperience({
     <section
       ref={rootRef}
       className="watch-experience watch-experience--player more-watch-experience"
+      data-world="more"
       aria-label={`${item.title} player`}
     >
       <div

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { AiringScheduleEntry, AniListEntry } from "../../src/shared/contracts";
 import {
+  emptyWeekNote,
   groupScheduleEntries,
+  previewGroups,
   scheduleDays,
   scheduleListIds,
   scheduleMonth,
@@ -106,5 +108,29 @@ describe("schedule week", () => {
     const ids = scheduleListIds(many, [1, 2]);
     expect(ids).toHaveLength(200);
     expect(ids.slice(0, 2)).toEqual([1, 2]);
+  });
+
+  it("previews a busy day's best-known titles in time order", () => {
+    const group = (id: number, airingAt: number, popularity?: number) => ({
+      media: { id, popularity } as AiringScheduleEntry["media"],
+      airingAt,
+      firstEpisode: 1,
+      lastEpisode: 1,
+    });
+    const day = [group(1, 100, 5), group(2, 200), group(3, 300, 90), group(4, 400, 40)];
+    expect(previewGroups(day, 2).map((row) => row.media.id)).toEqual([3, 4]);
+    expect(previewGroups(day, 3).map((row) => row.media.id)).toEqual([1, 3, 4]);
+    expect(previewGroups(day, 4)).toEqual(day);
+  });
+
+  it("explains an empty list week in the right tense", () => {
+    expect(emptyWeekNote(0, true, true)).toBe(
+      "Nothing on your list airs this week, so here are popular shows that do.",
+    );
+    expect(emptyWeekNote(-1, true, true)).toBe(
+      "Nothing on your list aired last week, so here are popular shows that did.",
+    );
+    expect(emptyWeekNote(1, false, false)).toBe("Nothing you're watching airs next week.");
+    expect(emptyWeekNote(-3, true, false)).toBe("Nothing on your list aired that week.");
   });
 });

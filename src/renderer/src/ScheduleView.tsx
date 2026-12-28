@@ -1,13 +1,15 @@
-import { Check, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, RefreshCw, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AiringSchedule, AniListCatalogMedia } from "../../shared/contracts";
+import type { AniListCatalogMedia } from "../../shared/contracts";
 import type { PersonalRelease } from "../../shared/personal-library";
 import { formatClockTime, formatCountdown } from "./airing";
+import { ContentCarousel } from "./ContentCarousel";
 import { CoverImage } from "./CoverImage";
 import { usePersonalLibrary } from "./PersonalLibraryProvider";
-import { friendlyRemoteError } from "./remote-error";
 import {
+  emptyWeekNote,
   groupScheduleEntries,
+  previewGroups,
   scheduleDays,
   scheduleListIds,
   scheduleMonth,
@@ -17,20 +19,19 @@ import {
   type ScheduleDay,
   type ScheduleGroup,
 } from "./schedule-week";
+import { useAiringSchedule } from "./useAiringSchedule";
 import type { ViewerAccess } from "./viewer-access";
 
-/** Week and Month follow the user's list; All airing is a week of everything on AniList. */
+/** Week and Month follow the user's list; "all" is a week of everything on AniList. */
 type ScheduleView = "week" | "month" | "all";
 
 const VIEW_KEY = "anistream.schedule.view";
 /** Titles shown in a month cell before "+N more" (which opens that week). */
 const MONTH_CELL_LIMIT = 3;
-/** Countdowns appear only this close to airing; further out, the time alone is clearer. */
-const COUNTDOWN_WINDOW_MS = 24 * 60 * 60_000;
-
-// The last answer per span/scope stays on screen when a refresh fails (e.g. offline).
-const lastSchedules = new Map<string, AiringSchedule>();
-const MAX_REMEMBERED_SCHEDULES = 8;
+/** Titles shown in a day column before "+N more" (which opens the whole day below the board). */
+const DAY_LIMIT = 3;
+/** Popular shows filling an empty week are only a suggestion, so they take less room. */
+const POPULAR_DAY_LIMIT = 2;
 
 function rememberedView(): ScheduleView {
   try {
@@ -56,7 +57,6 @@ export function ScheduleView({
   const [weekOffset, setWeekOffset] = useState(0);
   const [monthOffset, setMonthOffset] = useState(0);
   const [now, setNow] = useState(() => Date.now());
-  const [attempt, setAttempt] = useState(0);
   // Continue Watching titles (local and AniList) lead the personal schedule; AniList Watching and
   // Planning entries follow. The key keeps the ID list stable across unrelated snapshot rebuilds.
   const continueKey = personal.continueAnime.map((title) => title.id).join(",");
@@ -82,77 +82,23 @@ export function ScheduleView({
   const span = monthly ? month : week;
   const unit = monthly ? "month" : "week";
   const listOnly = view !== "all";
-  const requestKey = `${view}:${span.start}:${listOnly ? listIds.join(",") : ""}`;
-  const [result, setResult] = useState<{ key: string; schedule?: AiringSchedule; error?: string }>(
-    () => ({ key: requestKey, schedule: lastSchedules.get(requestKey) }),
-  );
-
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    window.anistream
-      .getAiringSchedule({
-        start: span.start,
-        end: span.end,
-        ...(listOnly ? { mediaIds: listIds } : {}),
-      })
-      .then((schedule) => {
-        if (!active) return;
-        lastSchedules.delete(requestKey);
-        lastSchedules.set(requestKey, schedule);
-        while (lastSchedules.size > MAX_REMEMBERED_SCHEDULES)
-          lastSchedules.delete(lastSchedules.keys().next().value!);
-        setResult({ key: requestKey, schedule });
-      })
-      .catch((reason: unknown) => {
-        if (!active) return;
-        setResult({
-          key: requestKey,
-          schedule: lastSchedules.get(requestKey),
-          error: friendlyRemoteError(reason, {
-            provider: "AniList",
-            operation: "airing times",
-            retained: lastSchedules.has(requestKey),
-            fallback: "The schedule could not be loaded. Try again.",
-          }),
-        });
-      });
-    return () => {
-      active = false;
-    };
-    // `requestKey` covers the view, span, and list IDs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestKey, attempt]);
-
-  // Failed (e.g. offline): try again by itself once the connection returns.
-  const failedNow = result.key === requestKey && Boolean(result.error);
-  useEffect(() => {
-    if (!failedNow) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // A moment after "online": the connection can be reported before it carries traffic.
-    const retry = (): void => {
-      clearTimeout(timer);
-      timer = setTimeout(() => setAttempt((value) => value + 1), 1_000);
-    };
-    window.addEventListener("online", retry);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("online", retry);
-    };
-  }, [failedNow]);
-
-  // A new span or view shows its last remembered answer until the fresh one arrives.
-  const current =
-    result.key === requestKey
-      ? result
-      : { key: requestKey, schedule: lastSchedules.get(requestKey), error: undefined };
-  const schedule = current.schedule;
-  const loading = !schedule && !current.error;
-  const days = scheduleDays(span, schedule?.entries ?? [], now);
+  const main = useAiringSchedule({
+    start: span.start,
+    end: span.end,
+    ...(listOnly ? { mediaIds: listIds } : {}),
+  });
+  const { schedule, error, loading } = main;
+  // A list week without airings shows what else is on instead of seven empty days.
+  const emptyWeek = view === "week" && Boolean(schedule) && !schedule?.entries.length;
+  const popular = useAiringSchedule(emptyWeek ? { start: span.start, end: span.end } : undefined);
+  const showPopular = emptyWeek && !popular.error && popular.schedule?.entries.length !== 0;
+  const shown = showPopular ? popular.schedule : schedule;
+  const days = scheduleDays(span, shown?.entries ?? [], now);
   const catchUp = personal.releases;
   const progressById = useMemo(() => {
     const progress = new Map<number, number>();
@@ -186,8 +132,9 @@ export function ScheduleView({
           ? "Last week"
           : weekLabel(week, now);
   const subtitle = [
-    monthly ? undefined : weekOffset >= -1 && weekOffset <= 1 ? weekLabel(week, now) : undefined,
-    listOnly ? (member ? "From your list" : "From what you're watching") : "Everything airing",
+    !monthly && Math.abs(weekOffset) <= 1 ? weekLabel(week, now) : undefined,
+    // With a "My list / Everything" switch on screen the scope needs no words.
+    personalSchedule ? undefined : "Everything airing",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -197,28 +144,51 @@ export function ScheduleView({
       <header className="page-head">
         <div className="page-head-title">
           <h1 id="schedule-heading">{heading}</h1>
-          <p className="page-head-sub">{subtitle}</p>
+          {subtitle ? <p className="page-head-sub">{subtitle}</p> : null}
         </div>
         <div className="page-head-actions">
           {personalSchedule ? (
-            <div className="segmented" role="group" aria-label="Schedule view">
-              {(
-                [
-                  ["week", "Week"],
-                  ["month", "Month"],
-                  ["all", "All airing"],
-                ] as const
-              ).map(([value, label]) => (
+            <>
+              <div className="segmented" role="group" aria-label="Shows">
                 <button
-                  key={value}
                   type="button"
-                  aria-pressed={view === value}
-                  onClick={() => chooseView(value)}
+                  aria-pressed={listOnly}
+                  onClick={() => (listOnly ? undefined : chooseView("week"))}
                 >
-                  {label}
+                  My list
                 </button>
-              ))}
-            </div>
+                <button
+                  type="button"
+                  aria-pressed={!listOnly}
+                  onClick={() => {
+                    // Everything airing loads a week at a time: keep the month being looked at.
+                    if (monthly && monthOffset !== 0)
+                      setWeekOffset(weekOffsetOf(month.month, dayStart));
+                    chooseView("all");
+                  }}
+                >
+                  Everything
+                </button>
+              </div>
+              <div className="segmented" role="group" aria-label="Layout">
+                <button
+                  type="button"
+                  aria-pressed={!monthly}
+                  onClick={() => (monthly ? chooseView("week") : undefined)}
+                >
+                  Week
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={monthly}
+                  disabled={!listOnly}
+                  title={listOnly ? undefined : "Month shows the titles on your list"}
+                  onClick={() => chooseView("month")}
+                >
+                  Month
+                </button>
+              </div>
+            </>
           ) : null}
           <div className="segmented" role="group" aria-label={`Change ${unit}`}>
             <button
@@ -246,10 +216,10 @@ export function ScheduleView({
         </div>
       </header>
 
-      {current.error ? (
+      {error ? (
         <div className="provider-note provider-note--action schedule-note" role="alert">
-          <span>{current.error}</span>
-          <button type="button" onClick={() => setAttempt((value) => value + 1)}>
+          <span>{error}</span>
+          <button type="button" onClick={main.retry}>
             <RefreshCw size={15} aria-hidden="true" />
             Retry
           </button>
@@ -262,14 +232,18 @@ export function ScheduleView({
             : "A busy week: showing the first airings AniList returned."}
         </p>
       ) : null}
-      {listOnly && !listIds.length ? (
+      {emptyWeek ? (
+        <p className="schedule-note schedule-note--quiet" role="status">
+          {emptyWeekNote(weekOffset, member, showPopular)}
+        </p>
+      ) : monthly && !listIds.length ? (
         <p className="schedule-note schedule-note--quiet">
-          Nothing in Continue Watching or on your list yet. Choose All airing to browse.
+          Nothing in Continue Watching or on your list yet. Choose Everything to browse.
         </p>
       ) : null}
 
       {/* Failed with nothing remembered: no grid of empty days that would read "nothing airs". */}
-      {current.error && !schedule ? null : monthly ? (
+      {(error && !schedule) || (emptyWeek && !showPopular) ? null : monthly ? (
         <MonthGrid
           days={days}
           month={month.month}
@@ -280,137 +254,160 @@ export function ScheduleView({
           onOpenWeek={openWeekOf}
         />
       ) : (
-        <WeekDays
+        <WeekBoard
+          // Another week or view starts with no day opened.
+          key={`${view}:${span.start}`}
           days={days}
-          loading={loading}
+          limit={showPopular ? POPULAR_DAY_LIMIT : DAY_LIMIT}
+          loading={loading || (showPopular && popular.loading)}
           now={now}
           progressById={progressById}
-          showListMark={!listOnly}
+          showListMark={!listOnly && personalSchedule}
           onOpen={onOpenMedia}
         />
       )}
 
       {catchUp.length ? (
-        <section className="schedule-catchup" aria-labelledby="schedule-catchup-heading">
-          <h2 id="schedule-catchup-heading">
-            Ready for you <span>{catchUp.length} new</span>
-          </h2>
-          <div className="schedule-catchup-row">
-            {catchUp.map((release) => (
-              <CatchUpCard key={release.key} release={release} onOpen={onContinue} />
-            ))}
+        <section className="media-rail schedule-ready" aria-labelledby="schedule-ready-heading">
+          <div className="rail-heading">
+            <div>
+              <h2 id="schedule-ready-heading">Ready for you</h2>
+              <span className="schedule-ready-count">
+                {catchUp.length} new since you last watched or read
+              </span>
+            </div>
           </div>
+          <ContentCarousel label="Ready for you">
+            {catchUp.map((release) => (
+              <ReadyCard key={release.key} release={release} onOpen={onContinue} />
+            ))}
+          </ContentCarousel>
         </section>
       ) : null}
     </section>
   );
 }
 
-/** The week as day tabs (with their episode counts) above the chosen day's list. */
-function WeekDays({
-  days,
-  loading,
-  now,
-  progressById,
-  showListMark,
-  onOpen,
-}: {
-  days: ScheduleDay[];
-  loading: boolean;
+interface AiringCardContext {
   now: number;
   progressById: ReadonlyMap<number, number>;
   showListMark: boolean;
   onOpen: (media: AniListCatalogMedia) => void;
-}): React.JSX.Element {
-  const keys = days.map((day) => day.date.toDateString());
-  const fallback =
-    days.find((day) => day.isToday) ?? days.find((day) => day.entries.length) ?? days[0];
-  // A day chosen in another week falls back to today (or the first day with airings).
-  const [chosen, setChosen] = useState<string>();
-  const selected = days.find((day) => day.date.toDateString() === chosen) ?? fallback;
-  const selectedIndex = selected ? days.indexOf(selected) : 0;
-  const tabs = useRef<Array<HTMLButtonElement | null>>([]);
-  const groups = selected ? groupScheduleEntries(selected.entries) : [];
-  const dayName = selected?.date.toLocaleDateString(undefined, { weekday: "long" });
+}
 
-  // Arrow keys, Home and End move between the days (the tab pattern).
-  const moveFocus = (event: React.KeyboardEvent, index: number): void => {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    const next = event.key === "Home" ? 0 : event.key === "End" ? days.length - 1 : index + step;
-    if (next === index || next < 0 || next >= days.length) return;
-    event.preventDefault();
-    setChosen(keys[next]);
-    tabs.current[next]?.focus();
-  };
+/** The whole week side by side; a busy day's "+N more" opens that day in full below the board. */
+function WeekBoard({
+  days,
+  limit,
+  loading,
+  ...card
+}: AiringCardContext & {
+  days: ScheduleDay[];
+  limit: number;
+  loading: boolean;
+}): React.JSX.Element {
+  const [openIndex, setOpenIndex] = useState<number>();
+  const panel = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const openDay = openIndex === undefined ? undefined : days[openIndex];
+  const openGroups = openDay ? groupScheduleEntries(openDay.entries) : [];
+
+  useEffect(() => {
+    if (openIndex === undefined) return;
+    panel.current?.focus({ preventScroll: true });
+    panel.current?.scrollIntoView({ block: "nearest" });
+  }, [openIndex]);
 
   return (
-    <div className="schedule-week">
-      <div className="schedule-days" role="tablist" aria-label="Days">
+    <>
+      <div className="schedule-board" aria-busy={loading}>
         {days.map((day, index) => {
-          const count = day.entries.length;
+          const groups = groupScheduleEntries(day.entries);
+          const preview = previewGroups(groups, limit);
+          const hidden = groups.length - preview.length;
+          const date = day.date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+          const name = day.date.toLocaleDateString(undefined, { weekday: "long" });
           return (
-            <button
-              key={keys[index]}
-              ref={(element) => {
-                tabs.current[index] = element;
-              }}
-              type="button"
-              role="tab"
-              id={`schedule-day-${index}`}
-              aria-selected={index === selectedIndex}
-              aria-controls="schedule-day-panel"
-              tabIndex={index === selectedIndex ? 0 : -1}
-              className={`schedule-day${day.isToday ? " is-today" : ""}`}
-              onClick={() => setChosen(keys[index])}
-              onKeyDown={(event) => moveFocus(event, index)}
+            <section
+              key={day.date.toDateString()}
+              className={`schedule-column${day.isToday ? " is-today" : ""}`}
+              aria-label={`${day.isToday ? "Today" : name}, ${date}`}
             >
-              <strong>
+              <h2>
                 {day.isToday
                   ? "Today"
                   : day.date.toLocaleDateString(undefined, { weekday: "short" })}
-              </strong>
-              <span>
-                {day.date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                {loading
-                  ? null
-                  : ` · ${count ? `${count} episode${count === 1 ? "" : "s"}` : "none"}`}
-              </span>
-            </button>
+                <span>{date}</span>
+              </h2>
+              {loading ? (
+                <>
+                  <span className="schedule-card-skeleton" aria-hidden="true" />
+                  <span className="schedule-card-skeleton" aria-hidden="true" />
+                </>
+              ) : preview.length ? (
+                preview.map((group) => (
+                  <AiringCard key={`${group.media.id}:${group.airingAt}`} group={group} {...card} />
+                ))
+              ) : (
+                <p className="schedule-column-empty">Nothing airs</p>
+              )}
+              {hidden > 0 ? (
+                <button
+                  type="button"
+                  className="schedule-column-more"
+                  aria-label={`${hidden} more on ${name}`}
+                  aria-expanded={openIndex === index}
+                  onClick={(event) => {
+                    opener.current = event.currentTarget;
+                    setOpenIndex(openIndex === index ? undefined : index);
+                  }}
+                >
+                  +{hidden} more
+                </button>
+              ) : null}
+            </section>
           );
         })}
       </div>
-      <div
-        className="schedule-day-panel"
-        id="schedule-day-panel"
-        role="tabpanel"
-        aria-labelledby={`schedule-day-${selectedIndex}`}
-        aria-busy={loading}
-      >
-        {loading ? (
-          <ul className="ledger" aria-hidden="true">
-            {[0, 1, 2].map((row) => (
-              <li key={row} className="schedule-row-skeleton" />
+      {openDay ? (
+        <section
+          ref={panel}
+          className="schedule-open-day"
+          tabIndex={-1}
+          aria-labelledby="schedule-open-day-heading"
+        >
+          <header>
+            <h2 id="schedule-open-day-heading">
+              {openDay.date.toLocaleDateString(undefined, {
+                weekday: "long",
+                month: "short",
+                day: "numeric",
+              })}
+              <span>
+                {openGroups.length} show{openGroups.length === 1 ? "" : "s"}
+              </span>
+            </h2>
+            <button
+              type="button"
+              className="schedule-open-day-close"
+              aria-label="Close day"
+              title="Close day"
+              onClick={() => {
+                setOpenIndex(undefined);
+                opener.current?.focus();
+              }}
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </header>
+          <div className="schedule-open-day-grid">
+            {openGroups.map((group) => (
+              <AiringCard key={`${group.media.id}:${group.airingAt}`} group={group} {...card} />
             ))}
-          </ul>
-        ) : groups.length ? (
-          <ul className="ledger">
-            {groups.map((group) => (
-              <li key={`${group.media.id}:${group.airingAt}`}>
-                <ScheduleRow
-                  group={group}
-                  now={now}
-                  progress={progressById.get(group.media.id)}
-                  showListMark={showListMark}
-                  onOpen={onOpen}
-                />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="schedule-empty">Nothing airs on {dayName}</p>
-        )}
-      </div>
-    </div>
+          </div>
+        </section>
+      ) : null}
+    </>
   );
 }
 
@@ -428,65 +425,61 @@ function episodeLine(group: ScheduleGroup): string {
   return `Episode ${group.firstEpisode}${total ? ` of ${total}` : ""}`;
 }
 
-function ScheduleRow({
+/** One show on one day: picture, title, then "E5 · 7:30 PM" (or what became of it). */
+function AiringCard({
   group,
   now,
-  progress,
+  progressById,
   showListMark,
   onOpen,
-}: {
-  group: ScheduleGroup;
-  now: number;
-  progress?: number;
-  showListMark: boolean;
-  onOpen: (media: AniListCatalogMedia) => void;
-}): React.JSX.Element {
-  const airsInMs = group.airingAt * 1000 - now;
-  const aired = airsInMs <= 0;
+}: AiringCardContext & { group: ScheduleGroup }): React.JSX.Element {
+  const { media, airingAt } = group;
+  const progress = progressById.get(media.id);
   const onList = progress !== undefined;
-  const watched = onList && progress >= group.lastEpisode;
-  const when = aired
-    ? "Aired"
-    : airsInMs <= COUNTDOWN_WINDOW_MS
-      ? formatCountdown(group.airingAt, now).replace(/^in /, "In ")
-      : undefined;
-  // "Out now" is the one live state, so it alone carries the sky dot.
-  const status = watched
-    ? "Watched"
-    : aired && onList
-      ? "Out now"
-      : showListMark && onList
-        ? "On your list"
-        : undefined;
-  const time = formatClockTime(group.airingAt);
-  const genres = (group.media.genres ?? []).slice(0, 2).join(", ");
+  const aired = airingAt * 1000 <= now;
+  const watched = aired && onList && progress >= group.lastEpisode;
+  const time = formatClockTime(airingAt);
+  const today = new Date(airingAt * 1000).toDateString() === new Date(now).toDateString();
+  // Whole hours are enough on a small card: "in 9h", not "in 9h 49m".
+  const countdown =
+    !aired && today ? formatCountdown(airingAt, now).replace(/h \d+m$/, "h") : undefined;
+  const status = watched ? "Watched" : aired ? "Out now" : undefined;
   return (
     <button
       type="button"
-      className={`schedule-row${aired ? " is-aired" : ""}`}
-      onClick={() => onOpen(group.media)}
-      aria-label={`${group.media.title}, ${episodeLine(group)}, ${time}${
-        status ? `, ${status}` : when ? `, ${when}` : ""
-      }`}
+      className="schedule-card"
+      title={media.title}
+      onClick={() => onOpen(media)}
+      aria-label={[
+        media.title,
+        episodeLine(group),
+        time,
+        status ?? countdown,
+        showListMark && onList ? "on your list" : undefined,
+      ]
+        .filter(Boolean)
+        .join(", ")}
     >
-      <span className="schedule-row-time">
-        <time>{time}</time>
-        {when ? <small>{when}</small> : null}
+      <span className="schedule-card-art">
+        <CoverImage src={media.coverUrl} title={media.title} />
+        {showListMark && onList ? <span className="schedule-card-mark">My list</span> : null}
       </span>
-      <CoverImage
-        src={group.media.coverUrl}
-        title={group.media.title}
-        className="schedule-row-cover"
-      />
-      <span className="schedule-row-title">
-        <strong>{group.media.title}</strong>
-        {genres ? <small>{genres}</small> : null}
-      </span>
-      <span className="schedule-row-episode">{episodeLine(group)}</span>
-      <span className={`schedule-row-status${status === "Out now" ? " is-new" : ""}`}>
-        {status === "Out now" ? <span className="live-dot" aria-hidden="true" /> : null}
-        {status === "Watched" ? <Check size={16} aria-hidden="true" /> : null}
-        {status}
+      <strong>{media.title}</strong>
+      <span className="schedule-card-meta">
+        <b>{episodeLabel(group).replace("Ep ", "E")}</b>
+        <span aria-hidden="true">·</span>
+        {status ? (
+          // The sky colour marks what is new for the user, so only their own shows get it.
+          <span className={!watched && onList ? "is-new" : undefined}>
+            {watched ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : null}
+            {status}
+          </span>
+        ) : (
+          <span>
+            {time}
+            {countdown ? <span className="schedule-card-countdown">, {countdown}</span> : null}
+          </span>
+        )}
       </span>
     </button>
   );
@@ -538,7 +531,7 @@ function MonthGrid({
               {groups.slice(0, MONTH_CELL_LIMIT).map((group) => {
                 const aired = group.airingAt * 1000 <= now;
                 const progress = progressById.get(group.media.id);
-                const watched = progress !== undefined && progress >= group.lastEpisode;
+                const watched = aired && progress !== undefined && progress >= group.lastEpisode;
                 const time = formatClockTime(group.airingAt);
                 return (
                   <button
@@ -580,30 +573,34 @@ function MonthGrid({
   );
 }
 
-function CatchUpCard({
+function ReadyCard({
   release,
   onOpen,
 }: {
   release: PersonalRelease;
   onOpen: (media: AniListCatalogMedia) => void;
 }): React.JSX.Element {
+  const { media } = release;
   const label =
     release.kind === "aired"
-      ? `Episode ${release.unit} is out`
+      ? `Episode ${release.unit}`
       : `Chapter ${release.unit}${release.language ? ` · ${release.language.toUpperCase()}` : ""}`;
   return (
-    <button type="button" className="schedule-catchup-card" onClick={() => onOpen(release.media)}>
-      <CoverImage
-        src={release.media.coverUrl}
-        title={release.media.title}
-        className="schedule-catchup-cover"
-      />
-      <span className="schedule-catchup-copy">
-        <strong>{release.media.title}</strong>
-        <span>
-          {release.media.type === "ANIME" ? "Anime" : "Manga"} · {label}
-        </span>
+    <article className="rail-card">
+      <span className="rail-art">
+        <button
+          className="rail-art-hit"
+          type="button"
+          aria-label={`${media.type === "ANIME" ? "Watch" : "Read"} ${media.title}, ${label}`}
+          onClick={() => onOpen(media)}
+        />
+        <CoverImage src={media.coverUrl} title={media.title} />
       </span>
-    </button>
+      <strong title={media.title}>{media.title}</strong>
+      <span className="schedule-ready-unit">
+        <span className="live-dot" aria-hidden="true" />
+        {label}
+      </span>
+    </article>
   );
 }

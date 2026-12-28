@@ -20,6 +20,32 @@ test.describe("Profile", () => {
     await expect(window.getByRole("button", { name: "Add title" })).toHaveCount(0);
   });
 
+  test("keeps the words of the bio apart", async () => {
+    await expect(session.window.locator(".profile-about")).toHaveText(
+      "Creator of AniStream and more",
+    );
+  });
+
+  test("keeps Edit look clear of the window controls", async () => {
+    const box = await session.window.getByRole("button", { name: "Edit look" }).boundingBox();
+    // The controls end 48px from the top.
+    expect(box!.y).toBeGreaterThanOrEqual(48 + 16);
+  });
+
+  test("hides what scrolls past above the pinned tabs", async () => {
+    const { window } = session;
+    const cover = window.locator(".profile-tabs .title-tabs-cover");
+    await expect(cover).toBeHidden();
+    await window.evaluate(() => window.scrollTo(0, 1200));
+    await expect(cover).toBeVisible();
+    const tabs = await window.locator(".profile-tabs").boundingBox();
+    const box = await cover.boundingBox();
+    expect(box!.y).toBeLessThanOrEqual(0);
+    expect(box!.y + box!.height).toBeGreaterThanOrEqual(tabs!.y - 1);
+    await window.evaluate(() => window.scrollTo(0, 0));
+    await expect(cover).toBeHidden();
+  });
+
   test("switches between the anime and manga libraries", async () => {
     const { window } = session;
     const sections = window.getByRole("navigation", { name: "Profile sections" });

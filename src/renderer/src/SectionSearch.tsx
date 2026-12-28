@@ -1,6 +1,6 @@
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   AniListCatalogMedia,
   AniListSearchPerson,
@@ -28,7 +28,7 @@ import { peopleFor, SearchPeople } from "./SearchPeople";
 import { SearchStartPage } from "./SearchStartPage";
 import { SearchTopResult } from "./SearchTopResult";
 import { catalogFilterChips, moreFilterChips } from "./search-filter-chips";
-import { genreArtwork } from "./search-genres";
+import { genreArtwork, genresShortOfArtwork } from "./search-genres";
 import {
   keepFilters,
   keepMoreFilters,
@@ -42,6 +42,7 @@ import {
   filterOptionsQuery,
   personTitlesQuery,
   searchResultsQuery,
+  genreFillQuery,
   searchTrendingQuery,
   type SearchResults as Results,
   type SearchScope,
@@ -347,7 +348,12 @@ export function SectionSearch({
     if (catalogScope) updateFilters({ ...emptyFilters(), genre });
     else updateMoreFilters({ ...emptyMoreFilters(), genre });
   };
-  const genreArt = genreArtwork(scope, trending);
+  const bareGenres = useMemo(() => genresShortOfArtwork(scope, trending), [scope, trending]);
+  const genreFill = useQuery({
+    ...genreFillQuery(scope, bareGenres),
+    enabled: startShown && bareGenres.length > 0,
+  }).data;
+  const genreArt = genreArtwork(scope, trending, genreFill);
 
   const member = access.kind === "member";
   const renderPoster = (

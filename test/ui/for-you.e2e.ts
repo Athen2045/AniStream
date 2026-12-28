@@ -78,6 +78,30 @@ const animeLoads = async (app: ElectronApplication): Promise<Call[]> =>
   (await calls(app)).filter((call) => call.channel === "for-you" && call.type === "ANIME");
 const rail = (window: Page) => window.getByRole("region", { name: "For You recommendations" });
 
+test("For You offers no Refresh while it is still learning", async () => {
+  const session = await launchApp({
+    setup: async (app) => {
+      await stubForYou(app);
+      await app.evaluate(({ ipcMain }) => {
+        ipcMain.removeHandler("discovery:for-you");
+        ipcMain.handle("discovery:for-you", () => ({
+          status: "learning",
+          items: [],
+          message: "Watch or read three titles.",
+        }));
+      });
+    },
+  });
+  try {
+    await waitForShell(session.window);
+    await openSection(session.window, "Anime");
+    await expect(rail(session.window).getByText("Watch or read three titles.")).toBeVisible();
+    await expect(rail(session.window).getByRole("button", { name: "Refresh" })).toHaveCount(0);
+  } finally {
+    await session.close();
+  }
+});
+
 test.describe("Anime For You", () => {
   let session: TestApp;
   test.beforeAll(async () => {

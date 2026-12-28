@@ -389,9 +389,12 @@ textarea,
 }
 .window-controls button:hover,
 .window-controls button:focus-visible {
-  outline: none;
   background: rgb(255 255 255 / 0.12);
   color: #fff;
+}
+.window-controls button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 .window-controls button.window-close:hover,
 .window-controls button.window-close:focus-visible {
@@ -575,8 +578,11 @@ html,
 /* ---------------------------------------------------------------- sticky title tabs */
 /* The tabs stick just below Back and the window controls (10px + 38px + 10px). Once stuck, the
    strip above them is filled with the page colour, so content no longer scrolls by behind Back. */
-.title-page .title-tabs {
+.title-page .title-tabs,
+.profile-page .title-tabs {
   --tabs-stick-top: 58px;
+  /* Above the top band, whose soft edge would dim them. */
+  z-index: 31;
   top: var(--tabs-stick-top);
   container-type: scroll-state;
 }

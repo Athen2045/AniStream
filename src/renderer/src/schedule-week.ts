@@ -125,6 +125,33 @@ export function groupScheduleEntries(entries: AiringScheduleEntry[]): ScheduleGr
   return [...groups.values()];
 }
 
+/** The day's best-known titles, up to `limit`, still in time order (the rest sit behind "+N more"). */
+export function previewGroups(groups: ScheduleGroup[], limit: number): ScheduleGroup[] {
+  if (groups.length <= limit) return groups;
+  const kept = new Set(
+    [...groups]
+      .sort((a, b) => (b.media.popularity ?? 0) - (a.media.popularity ?? 0))
+      .slice(0, limit),
+  );
+  return groups.filter((group) => kept.has(group));
+}
+
+/** Why a list week with no airings shows popular shows instead. */
+export function emptyWeekNote(offset: number, member: boolean, popular: boolean): string {
+  const past = offset < 0;
+  const week =
+    offset === 0
+      ? "this week"
+      : Math.abs(offset) > 1
+        ? "that week"
+        : past
+          ? "last week"
+          : "next week";
+  const subject = member ? "Nothing on your list" : "Nothing you're watching";
+  const start = `${subject} ${past ? "aired" : "airs"} ${week}`;
+  return popular ? `${start}, so here are popular shows that ${past ? "did" : "do"}.` : `${start}.`;
+}
+
 /**
  * The user's schedule titles as exact AniList IDs (bounded): every anime behind Continue Watching
  * first, then AniList anime they are watching or planning. Sorted so the request key is stable.

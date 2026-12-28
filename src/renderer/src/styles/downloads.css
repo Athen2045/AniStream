@@ -202,7 +202,7 @@
   letter-spacing: -0.03em;
 }
 .downloads-header p {
-  margin: 4px 0 22px;
+  margin: 4px 0 0;
   color: var(--muted);
   font-size: 14px;
 }

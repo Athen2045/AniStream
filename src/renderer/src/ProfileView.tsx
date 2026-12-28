@@ -12,6 +12,7 @@ import type {
 } from "../../shared/contracts";
 import { cachedArtworkUrl } from "../../shared/artwork";
 import { motionTransition } from "./motion";
+import { plainBio } from "./profile-bio";
 import { LibraryCard, LibraryRow } from "./LibraryCard";
 import { useAppReducedMotion } from "./useAppReducedMotion";
 import { Select } from "./Select";
@@ -130,6 +131,7 @@ export function ProfileView({
       />
 
       <nav className="title-tabs profile-tabs" aria-label="Profile sections">
+        <span className="title-tabs-cover" aria-hidden="true" />
         {(
           [
             ["ANIME", both ? "Anime" : "Anime library"],
@@ -430,7 +432,7 @@ function ProfileHeader({
           <h1 data-profile-heading tabIndex={-1}>
             {profile.name}
           </h1>
-          {profile.about ? <p className="profile-about">{stripMarkup(profile.about)}</p> : null}
+          {profile.about ? <p className="profile-about">{plainBio(profile.about)}</p> : null}
           {simklTotals ? (
             <div className="profile-stat-pair profile-stat-pair--both" aria-label="Statistics">
               <div>
@@ -576,13 +578,4 @@ function formatMinutes(minutes: number): string {
   if (minutes < 60) return `${minutes}m`;
   const days = Math.floor(minutes / 1_440);
   return days ? `${days.toLocaleString()} days` : `${Math.floor(minutes / 60).toLocaleString()}h`;
-}
-
-function stripMarkup(markup: string): string {
-  const document = new DOMParser().parseFromString(markup, "text/html");
-  return (document.body.textContent ?? "")
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[\s*([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/(?:\*\*|__|~~|~!|!~)/g, "")
-    .trim();
 }

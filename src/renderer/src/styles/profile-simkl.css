@@ -100,7 +100,8 @@ a.rating-chip:hover {
 .profile-edit-look {
   position: absolute;
   z-index: 3;
-  top: calc(var(--app-navbar-height) + 16px);
+  /* 20px clear of the window controls, which end at 48px. */
+  top: 68px;
   right: var(--page-gutter);
   display: inline-flex;
   gap: 8px;

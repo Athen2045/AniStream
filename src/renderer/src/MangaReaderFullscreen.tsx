@@ -100,7 +100,7 @@ export function MangaReaderFullscreen(props: ReaderProps): React.JSX.Element {
     return () => window.removeEventListener("keydown", escape);
   }, [state.loaded, closeReader]);
   return createPortal(
-    <section ref={surface} className="media-reader-surface">
+    <section ref={surface} className="media-reader-surface" data-world="manga">
       {state.loaded ? (
         <ReaderContent
           {...props}

@@ -97,6 +97,43 @@ export function searchTrendingQuery(scope: SearchScope, api: SearchApi = window.
   });
 }
 
+/** Titles asked per genre whose tile Trending leaves (almost) empty. */
+const GENRE_FILL_SIZE = 10;
+
+/**
+ * Popular titles for the genre tiles Trending cannot fill, so none stays without posters. One
+ * small request per genre, once per app session; a genre that fails keeps its plain tile.
+ */
+export function genreFillQuery(
+  scope: SearchScope,
+  genres: readonly string[],
+  api: SearchApi = window.anistream,
+) {
+  return queryOptions({
+    queryKey: ["search", "genre-fill", scope, genres] as const,
+    queryFn: async (): Promise<Array<AniListCatalogMedia | MoreCatalogItem>> => {
+      const pages = await Promise.allSettled(
+        genres.map((genre): Promise<{ items: Array<AniListCatalogMedia | MoreCatalogItem> }> =>
+          scope === "MORE"
+            ? api.browseMore({ type: "MOVIE", page: 1, genre, sort: "popular" })
+            : api.browseAniList({
+                type: scope,
+                page: 1,
+                perPage: GENRE_FILL_SIZE,
+                genre,
+                sort: "POPULARITY_DESC",
+              }),
+        ),
+      );
+      const loaded = pages.flatMap((page) => (page.status === "fulfilled" ? [page.value] : []));
+      if (!loaded.length) throw new Error("Genre posters are unavailable.");
+      return loaded.flatMap((page) => page.items.slice(0, GENRE_FILL_SIZE));
+    },
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: Number.POSITIVE_INFINITY,
+  });
+}
+
 type ResultsPageParam = number | Partial<Record<MoreMediaType, number>>;
 
 export interface SearchRequest {
