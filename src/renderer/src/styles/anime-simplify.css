@@ -316,7 +316,6 @@ html[data-motion="reduce"] .anime-head-art .anime-head-backdrop {
 }
 .title-page--anime .episode-tile.is-current .episode-tile-frame {
   border: 0;
-  box-shadow: 0 0 0 2px var(--primary-hover);
 }
 .title-page--anime .episode-tile.is-watched .episode-tile-still,
 .title-page--anime .episode-tile.is-watched .episode-tile-art {
@@ -419,7 +418,6 @@ html[data-motion="reduce"] .anime-head-art .anime-head-backdrop {
 /* Three wide cards across the window, as in the user's reference. */
 .media-rail .rail-card.anime-continue-card {
   /* Four per row (2026-10-19; three read too large). */
-  --rail-card-width: calc((100vw - 2 * var(--page-gutter) - 3 * 16px) / 4);
   flex: 0 0 var(--rail-card-width);
   width: var(--rail-card-width);
 }
@@ -972,9 +970,6 @@ html[data-motion="reduce"] .anime-head-art .anime-head-backdrop {
 }
 
 @media (max-width: 1100px) {
-  .media-rail .rail-card.anime-continue-card {
-    --rail-card-width: calc((100vw - 2 * var(--page-gutter) - 2 * 16px) / 3);
-  }
   .anime-about dl {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

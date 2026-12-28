@@ -219,9 +219,6 @@ a.rail-card {
 .rail-card:has(.rail-hover-copy):has(:focus-visible) .rail-art img {
   filter: none;
 }
-.continue-strip .rail-hover-copy {
-  display: none;
-}
 
 /* ---------- Text under the art ---------- */
 .rail-card strong {

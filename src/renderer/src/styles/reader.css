@@ -41,12 +41,9 @@ html[data-platform="win32"] .media-control-layer--reader {
 }
 
 .reader-top {
-  top: 12px;
-  left: var(--caption-inset-left);
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: calc(100% - var(--caption-inset-left) - var(--caption-inset-right) - 24px);
   border: 0;
   background: none;
   box-shadow: none;

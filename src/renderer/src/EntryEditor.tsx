@@ -105,7 +105,7 @@ export function EntryEditor({
         previousFocus.focus({ preventScroll: true });
       else
         document
-          .querySelector<HTMLElement>(".library-toolbar button, .avatar-button")
+          .querySelector<HTMLElement>(".library-toolbar button")
           ?.focus({ preventScroll: true });
     };
   }, []);

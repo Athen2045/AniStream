@@ -702,11 +702,6 @@
   opacity: 0.6;
   cursor: default;
 }
-
-/* Hidden genres and tags: chips under the hint, the Add menu on the right. */
-.set-row--stack {
-  align-items: flex-start;
-}
 .hidden-tag-chips {
   display: flex;
   flex-wrap: wrap;

@@ -69,7 +69,6 @@
   /* The old washes and glows: nothing glows any more. */
   --primary-soft: transparent;
   --primary-glow: transparent;
-  --secondary-coral-soft: transparent;
   --secondary-amber: var(--gold);
   --secondary-amber-soft: rgb(255 194 61 / 0.12);
   --highlight-lavender: var(--text);
@@ -96,7 +95,6 @@
   --control-height: 44px;
   --control-radius: var(--r-btn);
   --control-radius-small: var(--r-chip);
-  --control-shadow: none;
   --control-shadow-primary: none;
   --title-accent-ink: var(--on-accent);
   --title-accent-text: var(--text);

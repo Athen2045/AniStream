@@ -14,10 +14,6 @@ body::-webkit-scrollbar {
   height: 0;
   display: none;
 }
-
-.catalog-page {
-  padding-top: var(--app-navbar-height);
-}
 .catalog-kicker {
   font-size: 11px;
   letter-spacing: 0.08em;
@@ -40,9 +36,6 @@ body::-webkit-scrollbar {
   gap: 16px;
   margin-bottom: 12px;
   align-items: center;
-}
-.media-rail .rail-heading {
-  padding-right: 88px;
 }
 .rail-heading > div:first-child {
   display: flex;
@@ -199,18 +192,6 @@ body::-webkit-scrollbar {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 24px 16px;
 }
-.profile-utilities {
-  margin-top: 32px;
-  border-top: 1px solid var(--line);
-}
-.catalog-search {
-  padding: 0;
-  background: transparent;
-  border: 0;
-}
-.catalog-search .rail-hover-secondary {
-  background: rgb(10 9 9 / 0.84);
-}
 .detail-tracker-compact {
   margin-top: 16px;
 }
@@ -222,27 +203,8 @@ body::-webkit-scrollbar {
   line-height: 1.6;
   color: var(--text-soft);
 }
-.manga-reader-header {
-  background: rgb(16 18 17 / 0.97);
-  border-bottom: 1px solid var(--line);
-}
-.manga-reader-header strong {
-  font-size: 14px;
-  font-weight: 600;
-}
-.manga-reader-chapter-chip {
-  border-radius: var(--r-chip);
-  background: var(--surface-panel);
-  border-color: var(--line);
-  box-shadow: none;
-}
 .manga-reader-end {
   background: var(--surface-base);
-}
-.profile-connect-panel {
-  border-radius: var(--r-card);
-  box-shadow: none;
-  background: var(--surface-panel);
 }
 @media (max-width: 1200px) {
   :root {
@@ -269,20 +231,6 @@ body::-webkit-scrollbar {
 
 html[data-platform="win32"] .catalog-content {
   background: transparent;
-}
-
-.reader-settings summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.avatar-button img {
-  width: 28px;
-  height: 28px;
-  min-height: 0;
-  display: block;
-  border-radius: 50%;
-  object-fit: cover;
 }
 .media-rail .rail-heading {
   padding-right: 0;
@@ -342,10 +290,6 @@ html[data-platform="win32"] .catalog-content {
   --caption-inset-left: 16px;
   --caption-inset-right: 16px;
 }
-html[data-platform="win32"] {
-  --caption-controls-width: calc(100vw - env(titlebar-area-width, 100vw));
-  --caption-inset-right: calc(var(--caption-controls-width) + 12px);
-}
 html[data-platform="darwin"] {
   --caption-inset-left: 100px;
 }
@@ -361,10 +305,7 @@ html[data-platform="darwin"] {
 .watch-player-back,
 .media-control-hotspot--back {
   position: absolute;
-  top: 6px;
   left: calc(var(--caption-inset-left) - 4px);
-  width: 36px;
-  height: 36px;
 }
 .watch-player-back {
   display: grid;
@@ -392,17 +333,12 @@ html[data-platform="darwin"] {
 .watch-caption-tool,
 .media-control-hotspot--caption {
   position: absolute;
-  top: 0;
-  right: var(--caption-controls-width);
-  width: 46px;
-  height: var(--app-navbar-height);
 }
 .watch-caption-tool {
   display: grid;
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 0;
   background: transparent;
   color: #f3f5f7;
   cursor: pointer;
@@ -462,21 +398,6 @@ html[data-platform="darwin"] {
   border-radius: 6px;
   cursor: pointer;
 }
-.manga-reader-header {
-  position: relative;
-  inset: auto;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  padding: 8px 16px;
-  gap: 12px;
-  flex: 0 0 auto;
-  min-height: 64px;
-}
-.manga-reader-header > div[role="alert"] {
-  grid-column: 1 / -1;
-}
-.manga-reader-header > div:not([role="alert"]) {
-  justify-items: center;
-}
 
 /* Refresh feedback is one local compositor animation; loading state keeps its existing spin. */
 .refresh-spin-once {
@@ -530,20 +451,10 @@ html[data-platform="darwin"] {
 .media-control-layer--reader {
   position: absolute;
   z-index: 32;
-  inset: 0 0 auto;
-  height: 132px;
   pointer-events: none;
 }
 .media-control-layer--reader > * {
   pointer-events: auto;
-}
-.media-control-layer--reader .manga-reader-header {
-  position: absolute;
-  inset: 0 0 auto;
-  width: 100%;
-  min-height: var(--app-navbar-height);
-  padding-right: var(--caption-inset-right);
-  padding-left: var(--caption-inset-left);
 }
 
 @media (prefers-reduced-motion: reduce) {

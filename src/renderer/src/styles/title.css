@@ -366,7 +366,6 @@
 .title-tabs {
   position: sticky;
   z-index: 5;
-  top: var(--app-navbar-height);
   display: flex;
   gap: 32px;
   margin: 48px var(--page-gutter) 0;
@@ -489,7 +488,6 @@
   line-height: 1;
   -webkit-text-stroke: 1.5px rgb(255 255 255 / 0.75);
 }
-.episode-tile-badge,
 .episode-tile .episode-play {
   border-color: #fff;
   background: #fff;
@@ -544,18 +542,6 @@
   padding: 0 2px;
   color: var(--muted);
   font-size: 13px;
-}
-/* Episode synopsis from the episode-art sources: two lines, the full text stays in the DOM. */
-.episode-tile-synopsis {
-  display: -webkit-box;
-  overflow: hidden;
-  padding: 0 2px;
-  color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.45;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
 }
 .episode-tile.is-current .episode-tile-status {
   color: var(--text);
@@ -742,39 +728,9 @@
   background: var(--title-accent);
 }
 
-/* People, related titles, recommendations */
-.title-people {
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  scrollbar-width: thin;
-}
-.title-person {
-  display: flex;
-  flex: none;
-  gap: 12px;
-  align-items: center;
-  width: 236px;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--surface-panel);
-}
-
 /* ---------- Home hero: native-ratio banner band with the cover overlapping it ---------- */
 .home-hero {
   position: relative;
-}
-.home-hero-skeleton .title-band {
-  background: linear-gradient(
-    110deg,
-    var(--skeleton-base) 20%,
-    var(--skeleton-shine) 42%,
-    var(--skeleton-base) 64%
-  );
-  background-size: 240% 100%;
-  animation: latest-update-shimmer 1.6s linear infinite;
 }
 .home-hero-row {
   position: relative;
