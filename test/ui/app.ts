@@ -33,6 +33,8 @@ export async function launchApp(
     setup?: (app: ElectronApplication) => Promise<void>;
     /** Start with no connection at all (see `setOffline`). */
     offline?: boolean;
+    /** Display scaling to run at (1.5 = 150%); this computer's own when left out. */
+    scale?: number;
   } = {},
 ): Promise<TestApp> {
   const workDir = mkdtempSync(join(tmpdir(), "anistream-ui-"));
@@ -48,16 +50,21 @@ export async function launchApp(
     ...(options.tmdb === false ? {} : { ANISTREAM_TMDB_ACCESS_TOKEN: "fixture-token" }),
   });
   if (options.seed) {
-    const first = await start(workDir, env);
+    const first = await start(workDir, env, undefined, options.scale);
     await waitForShell(first.window);
     await first.app.close();
     options.seed(join(workDir, "profile", "anistream.sqlite"));
   }
   const launch = (offline: boolean | undefined) =>
-    start(workDir, env, async (started, page) => {
-      await options.setup?.(started);
-      if (offline) await setOffline(started, page, true);
-    });
+    start(
+      workDir,
+      env,
+      async (started, page) => {
+        await options.setup?.(started);
+        if (offline) await setOffline(started, page, true);
+      },
+      options.scale,
+    );
   const session: TestApp = {
     ...(await launch(options.offline)),
     async restart(next = {}) {
@@ -76,8 +83,13 @@ async function start(
   workDir: string,
   env: Record<string, string>,
   setup?: (app: ElectronApplication, window: Page) => Promise<void>,
+  scale?: number,
 ): Promise<{ app: ElectronApplication; window: Page }> {
-  const app = await electron.launch({ args: [ROOT], cwd: workDir, env });
+  const app = await electron.launch({
+    args: scale ? [ROOT, `--force-device-scale-factor=${scale}`] : [ROOT],
+    cwd: workDir,
+    env,
+  });
   app.process().stderr?.on("data", (chunk: Buffer) => {
     const text = chunk.toString();
     if (text.includes("[AniStream test]")) process.stderr.write(text);
@@ -179,7 +191,7 @@ export async function waitForShell(window: Page): Promise<void> {
 /** Opens a side-rail section. The buttons' hidden labels overhang the page, so click the icon. */
 export async function openSection(
   window: Page,
-  name: "Search" | "Anime" | "Manga" | "More",
+  name: "Search" | "Anime" | "Manga" | "Movies & TV",
 ): Promise<void> {
   await window
     .getByRole("navigation", { name: "Main navigation" })
@@ -225,19 +237,67 @@ export const FIXTURE_MEMBER = {
   mangaCount: 0,
   chaptersRead: 0,
   volumesRead: 0,
+  about: "Creator of[ AniStream](https://anistream.example)<br>and more",
 };
 
 /**
  * A `launchApp({ setup })` step: answers the window's AniList sign-in and library calls with a
- * signed-in fixture member and empty lists, so member-only screens (Profile, library) can be
+ * signed-in fixture member with 60 anime on the list, so member-only screens (Profile, library) can be
  * tested. The main process itself stays signed out.
  */
 export async function stubMember(app: ElectronApplication): Promise<void> {
   await app.evaluate(({ ipcMain }, profile) => {
+    // Enough titles for the page to scroll.
+    const entries = Array.from({ length: 60 }, (_, index) => ({
+      id: index + 1,
+      status: "CURRENT",
+      score: 0,
+      progress: 1,
+      repeat: 0,
+      updatedAt: 1_790_000_000 - index,
+      media: {
+        id: 7_100_001 + index,
+        type: "ANIME",
+        title: `Fixture Library ${index + 1}`,
+        coverUrl: "https://img.anilist.example/library.jpg",
+        format: "TV",
+        status: "FINISHED",
+        totalProgress: 12,
+        genres: [],
+        siteUrl: `https://anilist.co/anime/${7_100_001 + index}`,
+      },
+    }));
+    // The newest entry: scored, and three aired episodes behind.
+    Object.assign(entries[0]!, { score: 8.2 });
+    Object.assign(entries[0]!.media, {
+      nextAiringEpisode: { episode: 5, airingAt: Math.floor(Date.now() / 1_000) + 86_400 },
+    });
     const dashboard = {
       profile,
-      animeLists: [],
-      mangaLists: [],
+      animeLists: [{ name: "Watching", isCustomList: false, entries }],
+      mangaLists: [
+        {
+          name: "Reading",
+          isCustomList: false,
+          entries: [
+            {
+              ...entries[0],
+              id: 1_001,
+              progress: 12,
+              media: {
+                ...entries[0]!.media,
+                id: 7_200_001,
+                type: "MANGA",
+                // Too long for two lines anywhere.
+                title: `Fixture Manhwa ${"With a Very Long Title ".repeat(8).trim()}`,
+                format: "MANGA",
+                countryOfOrigin: "KR",
+                totalProgress: undefined,
+              },
+            },
+          ],
+        },
+      ],
       fetchedAt: new Date().toISOString(),
     };
     for (const channel of ["anilist:auth-state", "anilist:dashboard", "anilist:cached-dashboard"])
@@ -245,5 +305,57 @@ export async function stubMember(app: ElectronApplication): Promise<void> {
     ipcMain.handle("anilist:auth-state", () => ({ status: "signed-in", profile }));
     ipcMain.handle("anilist:dashboard", () => dashboard);
     ipcMain.handle("anilist:cached-dashboard", () => dashboard);
+    // Library changes are only noted, for `memberChanges`.
+    const changes: unknown[] = [];
+    Object.assign(globalThis, { memberChanges: changes });
+    for (const channel of ["anilist:update-entry", "anilist:delete-entry"]) {
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, (_event, input: unknown) => {
+        changes.push(input);
+        return { id: 1, status: "CURRENT", score: 0, progress: 0, queued: false };
+      });
+    }
   }, FIXTURE_MEMBER);
+}
+
+/** What the window asked AniList to change for `stubMember`: saved entries, or the id of a removed one. */
+export function memberChanges(app: ElectronApplication): Promise<unknown[]> {
+  return app.evaluate(() => (globalThis as { memberChanges?: unknown[] }).memberChanges ?? []);
+}
+
+/** A `launchApp({ setup })` step: a connected fixture Simkl account with two movies and a show. */
+export async function stubSimkl(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ ipcMain }) => {
+    const updatedAt = new Date().toISOString();
+    const status = {
+      auth: { status: "connected", userName: "FixtureSimkl", canWrite: true },
+      library: { movies: 2, shows: 1, unmatched: 0, syncing: false, syncedAt: updatedAt },
+    };
+    const stats = { totalMinutes: 3_120, movieMinutes: 240, tvMinutes: 2_880, episodes: 6 };
+    const item = { status: "completed", watchedEpisodes: 0, updatedAt };
+    const items = [
+      { ...item, type: "MOVIE", simklId: 1, tmdbId: 1, title: "Fixture Film One", rating: 9 },
+      { ...item, type: "MOVIE", simklId: 2, tmdbId: 2, title: "Fixture Film Two" },
+      {
+        ...item,
+        type: "TV",
+        simklId: 3,
+        tmdbId: 3,
+        title: "Fixture Series",
+        status: "watching",
+        watchedEpisodes: 6,
+        totalEpisodes: 12,
+      },
+    ];
+    const answers = {
+      "simkl:status": status,
+      "simkl:sync": status,
+      "simkl:profile": { name: "FixtureSimkl", stats, items },
+      "simkl:stats": stats,
+    };
+    for (const [channel, answer] of Object.entries(answers)) {
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, () => answer);
+    }
+  });
 }

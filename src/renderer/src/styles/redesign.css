@@ -3,19 +3,16 @@
   --page-gutter: 40px;
 }
 
-html[data-platform="win32"] {
+/* Pages scroll without a visible scrollbar on both systems (Mac: user request 2026-12-28). */
+html {
   scrollbar-width: none;
 }
 
-html[data-platform="win32"]::-webkit-scrollbar,
-html[data-platform="win32"] body::-webkit-scrollbar {
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
   width: 0;
   height: 0;
   display: none;
-}
-
-.catalog-page {
-  padding-top: var(--app-navbar-height);
 }
 .catalog-kicker {
   font-size: 11px;
@@ -39,9 +36,6 @@ html[data-platform="win32"] body::-webkit-scrollbar {
   gap: 16px;
   margin-bottom: 12px;
   align-items: center;
-}
-.media-rail .rail-heading {
-  padding-right: 88px;
 }
 .rail-heading > div:first-child {
   display: flex;
@@ -194,174 +188,9 @@ html[data-platform="win32"] body::-webkit-scrollbar {
 .library-sort {
   max-width: 160px;
 }
-.library-heading {
-  margin-bottom: 16px;
-}
-.library-heading h2 {
-  font-size: 18px;
-}
 .media-grid {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 24px 16px;
-}
-.profile-utilities {
-  margin-top: 32px;
-  border-top: 1px solid var(--line);
-}
-.entry-editor-backdrop {
-  z-index: 600;
-  padding: 24px;
-  background: rgb(0 0 0 / 0.7);
-}
-.entry-editor {
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
-  background: var(--surface-panel);
-  border-radius: var(--r-card);
-}
-.entry-editor-fields {
-  margin: 0;
-  border: 0;
-  padding: 24px;
-  min-width: 0;
-}
-.entry-editor-header > img,
-.entry-editor-header > .cover-image-fallback {
-  width: 48px;
-  height: 68px;
-  border-radius: 4px;
-  flex: 0 0 auto;
-}
-.entry-editor .error-banner {
-  margin: 0 24px 16px;
-}
-.editor-actions {
-  gap: 12px;
-}
-.editor-actions .delete-button {
-  margin-right: auto;
-}
-.search-page {
-  padding: calc(var(--app-navbar-height) + 32px) var(--page-gutter) 64px;
-}
-.search-page-inline {
-  padding: 16px 0;
-}
-.search-heading h1 {
-  font-size: 28px;
-  letter-spacing: -0.035em;
-  margin: 0 0 20px;
-}
-.search-filters {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.search-query-field,
-.search-genre-field {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r-chip);
-  background: var(--surface-panel);
-  padding: 0 12px;
-}
-.search-query-field {
-  flex: 1;
-  min-width: 200px;
-}
-.search-filters > .primary-button {
-  width: auto;
-  flex: 0 0 auto;
-  min-height: 42px;
-  padding: 0 24px;
-  font-size: 13px;
-}
-.search-filters input {
-  height: 40px;
-  min-width: 0;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  outline: none;
-  font-size: 13px;
-}
-.search-genre-field {
-  width: 220px;
-}
-.search-genre-field button {
-  background: transparent;
-  color: var(--text);
-  padding: 4px;
-  cursor: pointer;
-}
-.search-filters label:focus-within {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-.search-filters .ui-select {
-  height: 42px;
-  color: var(--text);
-  background: var(--surface-panel);
-  border: 1px solid var(--line);
-  padding: 0 12px;
-  border-radius: var(--r-chip);
-  font-size: 13px;
-}
-.search-type-tabs {
-  display: flex;
-  gap: 24px;
-  margin: 24px 0;
-  border-bottom: 1px solid var(--line);
-}
-.search-type-tabs button {
-  background: transparent;
-  color: var(--muted);
-  border-bottom: 2px solid transparent;
-  padding: 12px 4px;
-  cursor: pointer;
-}
-.search-type-tabs button[aria-pressed="true"] {
-  color: var(--text);
-  border-bottom-color: var(--success);
-}
-.search-result-group {
-  margin: 24px 0 40px;
-}
-.search-result-grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 24px 16px;
-}
-.search-result-grid .rail-card {
-  width: auto;
-}
-.search-result-grid .rail-card-skeleton {
-  width: 100%;
-}
-.search-result-group .error-banner button {
-  color: var(--text);
-  background: transparent;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.pagination-pending {
-  opacity: 0.5;
-  pointer-events: none;
-}
-.catalog-search {
-  padding: 0;
-  background: transparent;
-  border: 0;
-}
-.catalog-search .search-filters {
-  display: flex;
-}
-.catalog-search .rail-hover-secondary {
-  background: rgb(10 9 9 / 0.84);
 }
 .detail-tracker-compact {
   margin-top: 16px;
@@ -374,27 +203,8 @@ html[data-platform="win32"] body::-webkit-scrollbar {
   line-height: 1.6;
   color: var(--text-soft);
 }
-.manga-reader-header {
-  background: rgb(16 18 17 / 0.97);
-  border-bottom: 1px solid var(--line);
-}
-.manga-reader-header strong {
-  font-size: 14px;
-  font-weight: 600;
-}
-.manga-reader-chapter-chip {
-  border-radius: var(--r-chip);
-  background: var(--surface-panel);
-  border-color: var(--line);
-  box-shadow: none;
-}
 .manga-reader-end {
   background: var(--surface-base);
-}
-.profile-connect-panel {
-  border-radius: var(--r-card);
-  box-shadow: none;
-  background: var(--surface-panel);
 }
 @media (max-width: 1200px) {
   :root {
@@ -405,12 +215,8 @@ html[data-platform="win32"] body::-webkit-scrollbar {
     gap: 12px;
   }
   .media-grid,
-  .search-result-grid,
   .latest-updates-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .search-genre-field {
-    width: 180px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -426,33 +232,6 @@ html[data-platform="win32"] body::-webkit-scrollbar {
 html[data-platform="win32"] .catalog-content {
   background: transparent;
 }
-
-.reader-settings summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.avatar-button img {
-  width: 28px;
-  height: 28px;
-  min-height: 0;
-  display: block;
-  border-radius: 50%;
-  object-fit: cover;
-}
-.editor-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-}
-.entry-editor .editor-actions button {
-  flex: 0 0 auto;
-  width: auto;
-  min-height: 40px;
-  font-size: 13px;
-  padding: 10px 16px;
-}
-
 .media-rail .rail-heading {
   padding-right: 0;
 }
@@ -471,11 +250,6 @@ html[data-platform="win32"] .catalog-content {
 }
 .rail-heading .carousel-navigation > button {
   display: flex;
-}
-
-.library-add-search {
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 24px;
 }
 
 /* Watch/Read fill the whole app window, navbar included; fullscreen goes display-wide. */
@@ -516,12 +290,8 @@ html[data-platform="win32"] .catalog-content {
   --caption-inset-left: 16px;
   --caption-inset-right: 16px;
 }
-html[data-platform="win32"] {
-  --caption-controls-width: calc(100vw - env(titlebar-area-width, 100vw));
-  --caption-inset-right: calc(var(--caption-controls-width) + 12px);
-}
 html[data-platform="darwin"] {
-  --caption-inset-left: 84px;
+  --caption-inset-left: 100px;
 }
 /* Display fullscreen hides the native controls, though the title-bar env() area remains. */
 .watch-experience--player:fullscreen,
@@ -535,10 +305,7 @@ html[data-platform="darwin"] {
 .watch-player-back,
 .media-control-hotspot--back {
   position: absolute;
-  top: 6px;
   left: calc(var(--caption-inset-left) - 4px);
-  width: 36px;
-  height: 36px;
 }
 .watch-player-back {
   display: grid;
@@ -566,17 +333,12 @@ html[data-platform="darwin"] {
 .watch-caption-tool,
 .media-control-hotspot--caption {
   position: absolute;
-  top: 0;
-  right: var(--caption-controls-width);
-  width: 46px;
-  height: var(--app-navbar-height);
 }
 .watch-caption-tool {
   display: grid;
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 0;
   background: transparent;
   color: #f3f5f7;
   cursor: pointer;
@@ -636,21 +398,6 @@ html[data-platform="darwin"] {
   border-radius: 6px;
   cursor: pointer;
 }
-.manga-reader-header {
-  position: relative;
-  inset: auto;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  padding: 8px 16px;
-  gap: 12px;
-  flex: 0 0 auto;
-  min-height: 64px;
-}
-.manga-reader-header > div[role="alert"] {
-  grid-column: 1 / -1;
-}
-.manga-reader-header > div:not([role="alert"]) {
-  justify-items: center;
-}
 
 /* Refresh feedback is one local compositor animation; loading state keeps its existing spin. */
 .refresh-spin-once {
@@ -704,20 +451,10 @@ html[data-platform="darwin"] {
 .media-control-layer--reader {
   position: absolute;
   z-index: 32;
-  inset: 0 0 auto;
-  height: 132px;
   pointer-events: none;
 }
 .media-control-layer--reader > * {
   pointer-events: auto;
-}
-.media-control-layer--reader .manga-reader-header {
-  position: absolute;
-  inset: 0 0 auto;
-  width: 100%;
-  min-height: var(--app-navbar-height);
-  padding-right: var(--caption-inset-right);
-  padding-left: var(--caption-inset-left);
 }
 
 @media (prefers-reduced-motion: reduce) {

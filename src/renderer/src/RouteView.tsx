@@ -1,5 +1,6 @@
 import { motion, type Variants } from "framer-motion";
 import { motionTransition } from "./motion";
+import { PresenceBoundary } from "./PresenceBoundary";
 
 /**
  * One page of the app's route stack, animated in and out by its variants (none with Reduce
@@ -32,7 +33,7 @@ export function RouteView({
       exit={reducedMotion ? undefined : "exit"}
       transition={motionTransition(reducedMotion, emphasis ? "emphasis" : "standard")}
     >
-      {children}
+      <PresenceBoundary>{children}</PresenceBoundary>
     </motion.div>
   );
 }

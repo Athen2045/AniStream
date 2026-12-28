@@ -4,7 +4,8 @@
 .section-search {
   position: relative;
   min-height: 100vh;
-  padding: 56px var(--page-gutter) 56px;
+  /* The window controls end at 48px; the bar needs clear space below them. */
+  padding: 76px var(--page-gutter) 56px;
 }
 
 /* ---------- Top bar ---------- */
@@ -376,15 +377,17 @@
   flex: none;
   width: 100%;
 }
+/* Two lines, like the home rows: sequels often differ only at the end of the title. */
 .search-card > b {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   margin-top: 8px;
   font-size: 14px;
   font-weight: 500;
   line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .search-card > small {
   display: block;
@@ -650,6 +653,7 @@
   bottom: 0;
   display: flex;
   flex-direction: column;
+  gap: 12px;
   align-items: stretch;
   width: min(440px, 100vw);
   padding: 56px 28px 0;
@@ -663,6 +667,15 @@
     transform: translateX(40px);
     opacity: 0;
   }
+}
+.search-filters .ui-select {
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-chip);
+  background: var(--surface-panel);
+  color: var(--text);
+  font-size: 13px;
 }
 .search-filters-head {
   display: flex;

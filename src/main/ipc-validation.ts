@@ -859,6 +859,13 @@ export const ipcArgValidators: IpcArgValidatorMap = {
       },
     ];
   },
+  "more:for-you-impression": (value) => {
+    const [raw] = argsOfLength(value, 1);
+    const input = asRecord(raw);
+    const requestId = asString(input.requestId);
+    if (!/^[a-zA-Z0-9-]{1,120}$/.test(requestId)) fail();
+    return [{ requestId, type: asMoreMediaType(input.type), tmdbId: asPositiveInt(input.tmdbId) }];
+  },
   "discovery:impressions": (value) => {
     const [raw] = argsOfLength(value, 1);
     const input = asRecord(raw);

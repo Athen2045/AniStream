@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { AniStreamBridge, MoreMediaType } from "../../shared/contracts";
+import type { MoreDiscoveryFeed, MoreRecommendation } from "../../shared/discovery";
 
 export type MoreTrendingApi = Pick<AniStreamBridge, "getMoreTrending">;
 
@@ -21,6 +22,20 @@ export function moreTrendingQuery(
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: Number.POSITIVE_INFINITY,
   });
+}
+
+/** The feed without one title, in the main rail and every row. */
+export function withoutMoreForYouTitle(
+  feed: MoreDiscoveryFeed,
+  type: MoreMediaType,
+  id: number,
+): MoreDiscoveryFeed {
+  const keep = (row: MoreRecommendation): boolean => row.item.type !== type || row.item.id !== id;
+  return {
+    ...feed,
+    items: feed.items.filter(keep),
+    rows: feed.rows?.map((row) => ({ ...row, items: row.items.filter(keep) })),
+  };
 }
 
 export type MoreForYouApi = Pick<AniStreamBridge, "getMoreForYou">;

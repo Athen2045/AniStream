@@ -73,6 +73,7 @@ export const DASHBOARD_QUERY = `
       }
       bannerImage
       format
+      countryOfOrigin
       status
       episodes
       chapters
@@ -170,6 +171,7 @@ export const CATALOG_MEDIA_FIELDS = `
     popularity
     season
     seasonYear
+    countryOfOrigin
     nextAiringEpisode {
       episode
       airingAt

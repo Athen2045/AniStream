@@ -1,6 +1,7 @@
 import { BookOpen, Check, Info, Play, Plus, Star, ThumbsDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { CoverImage } from "./CoverImage";
+import { useSeen } from "./useSeen";
 
 /**
  * Poster-only card shared by More and the section search pages. Title, rating, and quick actions
@@ -22,6 +23,7 @@ export function HoverPoster({
   saveControl,
   caption,
   onDismiss,
+  onSeen,
 }: {
   title: string;
   imageUrl?: string;
@@ -45,9 +47,12 @@ export function HoverPoster({
   caption?: string;
   /** Recommendation "Not interested" action. */
   onDismiss?: () => void;
+  /** Called once when the card has been on screen for a moment (recommendations). */
+  onSeen?: () => void;
 }): React.JSX.Element {
+  const card = useSeen<HTMLElement>(onSeen);
   return (
-    <article className="more-poster">
+    <article ref={card} className="more-poster">
       <span className="more-poster-art">
         <CoverImage src={imageUrl} title={title} />
         <button

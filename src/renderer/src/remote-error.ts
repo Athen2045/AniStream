@@ -74,11 +74,11 @@ export function friendlyMorePlayerStatus(httpStatus: number): string | undefined
 export function friendlyMorePlayerError(reason: unknown): string {
   const raw = rawMessage(reason);
   if (/invalid (?:tmdb|media) id|tmdb.*(?:not found|invalid)|title.*not found/i.test(raw))
-    return "This title could not be found for its TMDB ID. Open it from More search and try again.";
+    return "This title could not be found for its TMDB ID. Open it from Movies & TV search and try again.";
   if (
     /type mismatch|wrong (?:content )?type|movie.*(?:series|show)|(?:series|show).*movie/i.test(raw)
   )
-    return "The movie/show type does not match this title's playback route. Open it again from More search.";
+    return "The movie/show type does not match this title's playback route. Open it again from Movies & TV search.";
   if (
     /no (?:video|playable) sources?|no qualities|sources? (?:unavailable|not found)|not available on (?:any|all) server/i.test(
       raw,

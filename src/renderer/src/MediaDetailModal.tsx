@@ -12,7 +12,7 @@ import {
 import { useAppReducedMotion } from "./useAppReducedMotion";
 import type { AniListCatalogMedia, MangaDexReaderChapter } from "../../shared/contracts";
 import { SimilarTitles } from "./SimilarTitles";
-import { formatMediaLabel } from "./format-label";
+import { mediaKindLabel } from "./format-label";
 import { hasPersonalizedAccess, type ViewerAccess } from "./viewer-access";
 import { createMediaDetailSession } from "./media-detail-session";
 import { motionTransition } from "./motion";
@@ -548,7 +548,7 @@ export function MediaDetailModal({
                 title: item.title,
                 posterUrl: item.coverUrl,
                 meta: [
-                  formatMediaLabel(item.format),
+                  mediaKindLabel(item),
                   item.totalProgress
                     ? `${item.totalProgress} ${item.type === "ANIME" ? "eps" : "ch"}`
                     : item.seasonYear

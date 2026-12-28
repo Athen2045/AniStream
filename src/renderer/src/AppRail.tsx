@@ -16,6 +16,7 @@ import { useAppPreferences } from "./app-preferences";
 import { useBinge } from "./BingeProvider";
 import { useDownloads } from "./DownloadsProvider";
 import { usePersonalLibrary } from "./PersonalLibraryProvider";
+import { shortcutLabel } from "./platform";
 import { SideRail } from "./SideRail";
 
 /** Bug reports go to the project's GitHub issues for now (user request 2026-10-09). */
@@ -89,7 +90,7 @@ export function AppRail({
           icon: Search,
           active: view === "SEARCH",
           ariaLabel: view === "SEARCH" ? "Close search" : "Search",
-          title: "Search (Ctrl+K)",
+          title: `Search (${shortcutLabel("K")})`,
           onSelect: onSearch,
         },
         {
@@ -108,7 +109,7 @@ export function AppRail({
         },
         {
           key: "more",
-          label: "More",
+          label: "Movies & TV",
           icon: Film,
           active: view === "MORE",
           onSelect: onMore,

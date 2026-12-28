@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import type { MoreDiscoveryFeed, MoreRecommendation } from "../../shared/discovery";
-import { moreForYouKey, moreForYouQuery } from "./more-queries";
+import { dropHeroTitle } from "./hero-picks";
+import { moreForYouKey, moreForYouQuery, withoutMoreForYouTitle } from "./more-queries";
 import { friendlyRemoteError } from "./remote-error";
 
 export interface MoreForYouState {
@@ -11,6 +12,9 @@ export interface MoreForYouState {
   /** The last dismissed title, offered for Undo. */
   undo?: MoreRecommendation;
 }
+
+/** Cards already reported as seen, by feed request and title. */
+const impressions = new Set<string>();
 
 /**
  * More For You for one viewer (`more-queries.ts`), with "Not interested" choices local and
@@ -24,6 +28,8 @@ export function useMoreForYou(
   refresh: () => void;
   dismiss: (entry: MoreRecommendation) => void;
   undoDismiss: () => void;
+  /** Records that a card was seen (once per feed and title). */
+  visible: (entry: MoreRecommendation) => void;
 } {
   const queryClient = useQueryClient();
   const options = moreForYouQuery(viewer);
@@ -57,8 +63,9 @@ export function useMoreForYou(
     mutationFn: (entry: MoreRecommendation) => send(entry, "dismiss"),
     onSuccess: (_result, entry) => {
       queryClient.setQueryData(options.queryKey, (current) =>
-        current ? withoutTitle(current, entry) : current,
+        current ? withoutMoreForYouTitle(current, entry.item.type, entry.item.id) : current,
       );
+      dropHeroTitle(entry.item);
       setUndoState({ viewer, entry });
     },
   });
@@ -112,15 +119,16 @@ export function useMoreForYou(
     undoDismiss: () => {
       if (undo) restoral.mutate(undo);
     },
-  };
-}
-
-function withoutTitle(feed: MoreDiscoveryFeed, entry: MoreRecommendation): MoreDiscoveryFeed {
-  const keep = (row: MoreRecommendation): boolean =>
-    row.item.type !== entry.item.type || row.item.id !== entry.item.id;
-  return {
-    ...feed,
-    items: feed.items.filter(keep),
-    rows: feed.rows?.map((row) => ({ ...row, items: row.items.filter(keep) })),
+    visible: (entry) => {
+      const requestId = feed?.requestId;
+      if (!requestId) return;
+      const { type, id: tmdbId } = entry.item;
+      const key = `${requestId}:${type}:${tmdbId}`;
+      if (impressions.has(key)) return;
+      impressions.add(key);
+      window.anistream
+        .recordMoreDiscoveryImpression({ requestId, type, tmdbId })
+        .catch(() => impressions.delete(key));
+    },
   };
 }

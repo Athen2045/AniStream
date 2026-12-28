@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AniListCatalogMedia, MoreCatalogItem } from "../../src/shared/contracts";
 import { catalogFilterChips, moreFilterChips } from "../../src/renderer/src/search-filter-chips";
-import { genreArtwork } from "../../src/renderer/src/search-genres";
+import { genreArtwork, genresShortOfArtwork } from "../../src/renderer/src/search-genres";
 
 describe("search filter chips", () => {
   it("lists each Anime/Manga filter and removes only that one", () => {
@@ -71,6 +71,30 @@ describe("genre tile artwork", () => {
       "https://example.test/5.jpg",
     ]);
     expect(art.has("Comedy")).toBe(false);
+  });
+
+  it("fills the tiles Trending leaves empty with popular titles", () => {
+    const trending = {
+      kind: "anilist" as const,
+      page: 1,
+      hasNext: false,
+      items: [
+        anime(1, ["Action"], "https://example.test/1.jpg"),
+        anime(2, ["Action"], "https://example.test/2.jpg"),
+        anime(3, ["Comedy"], "https://example.test/3.jpg"),
+      ],
+    };
+    const empty = genresShortOfArtwork("ANIME", trending);
+    expect(empty).toContain("Romance");
+    expect(empty).toContain("Comedy");
+    expect(empty).not.toContain("Action");
+    const art = genreArtwork("ANIME", trending, [
+      anime(9, ["Romance"], "https://example.test/9.jpg"),
+    ]);
+    expect(art.get("Romance")).toEqual(["https://example.test/9.jpg"]);
+    expect(art.get("Action")).toHaveLength(2);
+    // Nothing is asked while Trending is missing.
+    expect(genresShortOfArtwork("ANIME", undefined)).toEqual([]);
   });
 
   it("matches TMDB's Science Fiction to the Sci-Fi tile", () => {

@@ -17,6 +17,7 @@ import type { AnimeTmdbLinkIndex } from "../anime-tmdb-links";
 import type { DiscoveryStore } from "./stores/discovery-store";
 import type { TitleFeedbackRow } from "./stores/personalization-store";
 import { discoveryEvidence, recommendationFeatures } from "./engine";
+import type { HistoryAffinity } from "./engine/evidence";
 import {
   buildSeedRows,
   buildThemeRow,
@@ -52,6 +53,8 @@ interface Dependencies {
   trending(type: AniListMediaType, signal?: AbortSignal): Promise<RecommendationItemFeatures[]>;
   /** Title-page "Interested" / "Not interested" choices (all sections; AniList reads its own). */
   feedback?: () => TitleFeedbackRow[];
+  /** "Learn from my activity": off ignores local watching and reading, and measures nothing. */
+  activitySignals?: () => boolean;
   /** Exact AniList ↔ TMDB links; absent means no cross-section identity. */
   links?: () => AnimeTmdbLinkIndex;
   /** More titles really watched (`MOVIE:id` / `TV:id`); their anime stays out of For You. */
@@ -84,6 +87,13 @@ const CONTINUATION_ROW_MIN = 2;
 const TRY_NEW_TTL_MS = 86_400_000;
 const TRY_NEW_RETRY_MS = 30 * 60_000;
 const HALF_LIFE_MS = HYBRID_WEIGHTS.halfLifeDays * 86_400_000;
+/** Feeds per section whose cards still accept feedback; the one on screen is always the newest. */
+const MAX_REQUESTS = 16;
+interface FeedRequest {
+  owner: number;
+  type: AniListMediaType;
+  items: RecommendationResult[];
+}
 interface CandidatePool {
   items: RecommendationItemFeatures[];
   expiresAt: number;
@@ -99,10 +109,7 @@ export class DiscoveryService {
     { items: TryNewCandidate[]; expiresAt: number }
   >();
   private readonly pending = new Map<string, Promise<DiscoveryFeed>>();
-  private readonly requests = new Map<
-    string,
-    { owner: number; items: RecommendationResult[]; expiresAt: number }
-  >();
+  private readonly requests = new Map<string, FeedRequest>();
   private disposed = false;
   constructor(private readonly deps: Dependencies) {
     this.now = deps.now ?? Date.now;
@@ -111,7 +118,7 @@ export class DiscoveryService {
 
   getForYou(type: AniListMediaType): Promise<DiscoveryFeed> {
     const owner = this.deps.owner();
-    const key = `${owner}:${type}`;
+    const key = `${owner}:${type}:${this.learning()}`;
     const pending = this.pending.get(key);
     if (pending) return pending;
     const load = this.load(type, owner).finally(() => this.pending.delete(key));
@@ -120,25 +127,38 @@ export class DiscoveryService {
   }
 
   /** Accepts feedback for a feed saved in an earlier session, as if it had just been loaded. */
-  adopt(feed: DiscoveryFeed): void {
+  adopt(type: AniListMediaType, feed: DiscoveryFeed): void {
     const owner = this.deps.owner();
     if (!feed.requestId || !owner) return;
-    this.requests.set(feed.requestId, {
+    this.remember(feed.requestId, {
       owner,
+      type,
       items: [...feed.items, ...(feed.rows ?? []).flatMap((row) => row.items)],
-      expiresAt: this.now() + 60 * 60_000,
     });
-    if (this.requests.size > 32) this.requests.delete(this.requests.keys().next().value!);
+  }
+
+  /** A feed stays on screen for the whole session, so its feedback ID never expires by time. */
+  private remember(id: string, request: FeedRequest): void {
+    this.requests.set(id, request);
+    const same = [...this.requests].filter(([, row]) => row.type === request.type);
+    for (const [old] of same.slice(0, -MAX_REQUESTS)) this.requests.delete(old);
+  }
+
+  private learning(): boolean {
+    return this.deps.activitySignals?.() ?? true;
   }
 
   feedback(input: DiscoveryFeedback): void {
     const request = this.request(input.requestId);
     const item = request.items.find((row) => row.anilistId === input.anilistId);
     if (!item) throw new Error("This recommendation is no longer available. Refresh For You.");
+    // Which titles were opened is a measurement; "Not interested" is the viewer's own choice.
+    if (input.action === "explore" && !this.learning()) return;
     this.deps.store.feedback(request.owner, item, input.action, this.now());
   }
 
   impressions(input: DiscoveryImpressionInput): void {
+    if (!this.learning()) return;
     const request = this.request(input.requestId);
     for (const id of new Set(input.anilistIds)) {
       const position = request.items.findIndex((row) => row.anilistId === id);
@@ -157,28 +177,58 @@ export class DiscoveryService {
   }
 
   /**
+   * The viewer's evidence with their own choices applied, for both sections: a title they marked
+   * "Interested" counts as liked, and one marked "Not interested" (on its page or on a card)
+   * leaves the history for `rejected`, with the time of that choice.
+   */
+  private taste(owner: number) {
+    const dashboard = this.deps.dashboard();
+    const evidence = discoveryEvidence(
+      this.deps.activity(),
+      dashboard?.profile.id === owner ? dashboard : undefined,
+      this.learning(),
+    );
+    const rejected = new Map<number, number>();
+    for (const row of this.deps.store.events(owner))
+      if (row.eventType === "dismissed") rejected.set(row.anilistId, row.occurredAt);
+    for (const choice of this.deps.feedback?.() ?? []) {
+      if (choice.type !== "ANIME" && choice.type !== "MANGA") continue;
+      if (choice.value === "not-interested") {
+        rejected.set(choice.id, choice.updatedAt);
+        continue;
+      }
+      // An Interested title seeds rows and never comes back as a recommendation.
+      evidence.excluded.add(choice.id);
+      const known = evidence.history.find((row) => row.anilistId === choice.id);
+      if (known) known.affinity = Math.max(known.affinity, INTERESTED_AFFINITY);
+      else
+        evidence.history.push({
+          anilistId: choice.id,
+          mediaType: choice.type,
+          affinity: INTERESTED_AFFINITY,
+          occurredAt: choice.updatedAt,
+        });
+    }
+    evidence.history = evidence.history.filter((row) => !rejected.has(row.anilistId));
+    return { evidence, rejected };
+  }
+
+  /**
    * The viewer's AniList taste as ranker history from cached features only (no provider
    * requests), used as the cross-section prior for More.
    */
   tasteHistory(): HybridHistoryItem[] {
     const owner = this.deps.owner();
     const now = this.now();
-    const dashboard = this.deps.dashboard();
-    const evidence = discoveryEvidence(
-      this.deps.activity(),
-      dashboard?.profile.id === owner ? dashboard : undefined,
-    );
+    const { evidence, rejected } = this.taste(owner);
     const features = new Map(
       this.deps.store
-        .features(evidence.history.map((row) => row.anilistId))
+        .features([...evidence.history.map((row) => row.anilistId), ...rejected.keys()])
         .map((row) => [row.anilistId, row]),
     );
     for (const media of evidence.historyMedia)
       if (!features.has(media.id)) features.set(media.id, recommendationFeatures(media, now));
-    return evidence.history.flatMap((row) => {
-      const item = features.get(row.anilistId);
-      return item ? [{ features: item, affinity: row.affinity, occurredAt: row.occurredAt }] : [];
-    });
+    return tasteItems(evidence.history, rejected, features);
   }
 
   /** AniList titles the viewer has started (any list status but Planning, or local progress). */
@@ -197,10 +247,9 @@ export class DiscoveryService {
     const evidence = discoveryEvidence(
       this.deps.activity(),
       dashboard?.profile.id === owner ? dashboard : undefined,
+      this.learning(),
     );
-    return new Set(
-      evidence.events.filter((row) => row.mediaType === type).map((row) => row.anilistId),
-    ).size;
+    return evidence.progressed[type];
   }
 
   dispose(): void {
@@ -215,8 +264,7 @@ export class DiscoveryService {
   }
   private request(id: string) {
     const request = this.requests.get(id);
-    if (!request || request.expiresAt <= this.now())
-      throw new Error("Recommendations expired. Refresh For You.");
+    if (!request) throw new Error("Recommendations expired. Refresh For You.");
     this.assertOwner(request.owner);
     return request;
   }
@@ -241,44 +289,19 @@ export class DiscoveryService {
   ): Promise<DiscoveryFeed> {
     this.assertOwner(owner);
     const now = this.now();
-    const dashboard = this.deps.dashboard();
-    const evidence = discoveryEvidence(
-      this.deps.activity(),
-      dashboard?.profile.id === owner ? dashboard : undefined,
-    );
+    // "Not interested" titles of either section push the profile away and never come back.
+    const { evidence, rejected } = this.taste(owner);
     if (new Set(evidence.events.map((row) => row.anilistId)).size < MIN_TITLES)
       return {
         status: "learning",
         items: [],
-        message:
-          "Watch or read three titles to shape your recommendations. Opening a title alone does not count.",
+        message: this.learning()
+          ? "Watch or read three titles to shape your recommendations. Opening a title alone does not count."
+          : "Learn from my activity is off, so For You uses only your AniList library. Turn it on in Settings, or connect AniList, to shape these picks.",
       };
-    const feedback = this.deps.store.events(owner);
-    const dismissed = new Set(
-      feedback.filter((row) => row.eventType === "dismissed").map((row) => row.anilistId),
-    );
-    // Title-page choices: "Not interested" behaves like a dismissal, "Interested" like a liked
-    // title (it seeds rows and never comes back as a recommendation).
-    for (const choice of this.deps.feedback?.() ?? []) {
-      if (choice.type !== "ANIME" && choice.type !== "MANGA") continue;
-      if (choice.value === "not-interested") {
-        if (choice.type === type) dismissed.add(choice.id);
-        continue;
-      }
-      evidence.excluded.add(choice.id);
-      const known = evidence.history.find((row) => row.anilistId === choice.id);
-      if (known) known.affinity = Math.max(known.affinity, INTERESTED_AFFINITY);
-      else
-        evidence.history.push({
-          anilistId: choice.id,
-          mediaType: choice.type,
-          affinity: INTERESTED_AFFINITY,
-          occurredAt: choice.updatedAt,
-        });
-    }
     const features = new Map(
       this.deps.store
-        .features([...evidence.history.map((row) => row.anilistId), ...dismissed])
+        .features([...evidence.history.map((row) => row.anilistId), ...rejected.keys()])
         .map((row) => [row.anilistId, row]),
     );
     for (const media of evidence.historyMedia)
@@ -320,19 +343,7 @@ export class DiscoveryService {
     }
     this.assertOwner(owner);
 
-    const history: HybridHistoryItem[] = [
-      ...evidence.history.flatMap((row) => {
-        const item = features.get(row.anilistId);
-        return item && !dismissed.has(row.anilistId)
-          ? [{ features: item, affinity: row.affinity, occurredAt: row.occurredAt }]
-          : [];
-      }),
-      ...[...dismissed].flatMap((id) => {
-        const item = features.get(id);
-        const occurredAt = feedback.find((row) => row.anilistId === id)?.occurredAt ?? now;
-        return item ? [{ features: item, affinity: -1, occurredAt }] : [];
-      }),
-    ];
+    const history = tasteItems(evidence.history, rejected, features);
     let pool = this.pools.get(type);
     // After a failed seed request the shared transport is cooling down; never fan out further.
     if (message) pool ??= { items: [], expiresAt: 0 };
@@ -386,7 +397,7 @@ export class DiscoveryService {
       row.mediaType === type &&
       !row.isAdult &&
       !evidence.excluded.has(row.anilistId) &&
-      !dismissed.has(row.anilistId) &&
+      !rejected.has(row.anilistId) &&
       !watchedInMore(row) &&
       !isHidden(row, hidden);
     // "In-network" source: released sequels of titles the viewer liked (and has not started).
@@ -565,13 +576,12 @@ export class DiscoveryService {
     ];
     const requestId = randomUUID();
     for (const [id, request] of this.requests)
-      if (request.expiresAt <= now || request.owner !== owner) this.requests.delete(id);
-    this.requests.set(requestId, {
+      if (request.owner !== owner) this.requests.delete(id);
+    this.remember(requestId, {
       owner,
+      type,
       items: [...items, ...rows.flatMap((row) => row.items)],
-      expiresAt: now + 60 * 60_000,
     });
-    if (this.requests.size > 32) this.requests.delete(this.requests.keys().next().value!);
     return {
       status: message && !items.length ? "unavailable" : "ready",
       items,
@@ -629,6 +639,7 @@ export class DiscoveryService {
         malId: pick.features.malId,
         title: pick.features.normalizedTitle,
         coverUrl: pick.features.coverUrl,
+        origin: pick.features.origin,
         score: pick.score,
         reasonCodes: [
           pick.obscureClassic ? ("obscure-classic" as const) : ("try-new" as const),
@@ -638,6 +649,21 @@ export class DiscoveryService {
       })),
     };
   }
+}
+
+/** Ranker history: liked titles with their affinity, and rejected ones as -1, where cached. */
+function tasteItems(
+  liked: HistoryAffinity[],
+  rejected: ReadonlyMap<number, number>,
+  features: ReadonlyMap<number, RecommendationItemFeatures>,
+): HybridHistoryItem[] {
+  return [
+    ...liked,
+    ...[...rejected].map(([anilistId, occurredAt]) => ({ anilistId, affinity: -1, occurredAt })),
+  ].flatMap(({ anilistId, affinity, occurredAt }) => {
+    const item = features.get(anilistId);
+    return item ? [{ features: item, affinity, occurredAt }] : [];
+  });
 }
 
 function providerMessage(reason: unknown, fallback: string): string {

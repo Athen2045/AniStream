@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -12,13 +13,17 @@ function renderSettings(initialTab?: SettingsTab): string {
         checkForUpdates: async () => ({ kind: "idle", currentVersion: "0.1.7" }),
         onUpdateStatusChanged: () => () => undefined,
       },
-      children: React.createElement(SettingsView, {
-        access: { kind: "guest" },
-        onSignIn: vi.fn(),
-        onOpenProfile: vi.fn(),
-        onLogout: vi.fn(),
-        initialTab,
-      }),
+      children: React.createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        React.createElement(SettingsView, {
+          access: { kind: "guest" },
+          onSignIn: vi.fn(),
+          onOpenProfile: vi.fn(),
+          onLogout: vi.fn(),
+          initialTab,
+        }),
+      ),
     }),
   );
 }

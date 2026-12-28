@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import type { AniListCatalogMedia, AniListMediaType } from "../../shared/contracts";
 import { CoverImage } from "./CoverImage";
-import { formatMediaLabel } from "./format-label";
+import { formatMediaLabel, mediaKindLabel } from "./format-label";
 import { cleanDescription } from "./title-facts";
 import { motionTransition } from "./motion";
 import { useAppPreferences } from "./app-preferences";
@@ -163,7 +163,7 @@ export function CatalogHero({
                 {formatMediaLabel(hero.season)} {hero.seasonYear}
               </span>
             ) : (
-              <span>{formatMediaLabel(hero.format)}</span>
+              <span>{mediaKindLabel(hero)}</span>
             )}
           </p>
           <h1>{hero.title}</h1>

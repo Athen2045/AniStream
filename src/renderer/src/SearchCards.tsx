@@ -1,5 +1,5 @@
 import type { AniListCatalogMedia, MoreCatalogItem } from "../../shared/contracts";
-import { formatMediaLabel } from "./format-label";
+import { mediaKindLabel } from "./format-label";
 import { HoverPoster } from "./HoverPoster";
 import { formatScore, releaseState } from "./more-format";
 
@@ -26,7 +26,7 @@ export function AniListSearchCard({
   onOpen: () => void;
   onPrimary: () => void;
 }): React.JSX.Element {
-  const format = formatMediaLabel(media.format, scope === "ANIME" ? "Anime" : "Manga");
+  const format = mediaKindLabel(media, scope === "ANIME" ? "Anime" : "Manga");
   return (
     <div className="search-card" data-search-card={index}>
       <HoverPoster

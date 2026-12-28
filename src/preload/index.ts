@@ -135,6 +135,7 @@ const bridge: AniStreamBridge = {
   getMoreForYou: (fresh) =>
     fresh === undefined ? invoke("more:for-you") : invoke("more:for-you", fresh),
   recordMoreDiscoveryFeedback: (input) => invoke("more:for-you-feedback", input),
+  recordMoreDiscoveryImpression: (input) => invoke("more:for-you-impression", input),
   onAniListAuthChanged: (callback: (state: AniListAuthState) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: AniListAuthState): void => {
       callback(state);

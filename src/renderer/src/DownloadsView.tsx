@@ -21,6 +21,7 @@ import {
 } from "../../shared/downloads";
 import { CoverImage } from "./CoverImage";
 import { useDownloads } from "./DownloadsProvider";
+import { folderTail } from "./platform";
 
 /**
  * Downloads (redesign 2026-10-18): one storage card (used of the limit, what is still coming,
@@ -237,7 +238,7 @@ function StorageCard({
         <span className="downloads-where" title={folder}>
           {quality}
           <FolderOpen size={14} aria-hidden="true" />
-          <span>{shortFolder(folder)}</span>
+          <span>{folderTail(folder, 3).tail}</span>
         </span>
       </div>
     </section>
@@ -478,12 +479,6 @@ function timeLeft(seconds: number): string {
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return `About ${minutes} min left`;
   return `About ${Math.floor(minutes / 60)} h ${minutes % 60} min left`;
-}
-
-/** The last two folders of a path: "AniStream\Downloads". */
-function shortFolder(folder: string): string {
-  const parts = folder.split(/[\\/]/).filter(Boolean);
-  return parts.slice(-3).join("\\");
 }
 
 interface TitleGroup {

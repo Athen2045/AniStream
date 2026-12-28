@@ -54,7 +54,7 @@ test.describe("More For You", () => {
 
   test("shows the saved feed and its Because you watched row", async () => {
     const { window } = session;
-    await openSection(window, "More");
+    await openSection(window, "Movies & TV");
     await expect(
       forYou(window).getByText("Fixture Pick One", { exact: true }).first(),
     ).toBeVisible();
@@ -75,7 +75,7 @@ test.describe("More For You", () => {
       window,
       '.more-page:not(:has(section[aria-label="For You"]))',
     );
-    await openSection(window, "More");
+    await openSection(window, "Movies & TV");
     await expect(
       forYou(window).getByText("Fixture Pick One", { exact: true }).first(),
     ).toBeVisible();
@@ -91,7 +91,7 @@ test.describe("More For You", () => {
     await expect(forYou(window).getByText("Fixture Pick Two").first()).toBeVisible();
 
     await openSection(window, "Anime");
-    await openSection(window, "More");
+    await openSection(window, "Movies & TV");
     await expect(forYou(window).getByText("Fixture Pick Two").first()).toBeVisible();
     await expect(forYou(window).getByText("Fixture Pick One", { exact: true })).toHaveCount(0);
   });
@@ -108,5 +108,82 @@ test.describe("More For You", () => {
     // the rail steps aside for the page's own rows.
     await expect(forYou(window)).toHaveCount(0);
     await expect(window.getByText("Could not undo this choice")).toHaveCount(0);
+  });
+});
+
+test.describe("More For You choices and measurements", () => {
+  let session: TestApp;
+  const picks = Array.from({ length: 20 }, (_, at) =>
+    pick(9300001 + at, `Fixture Wide Pick ${at + 1}`),
+  );
+  test.beforeAll(async () => {
+    session = await launchApp({
+      seed: (database) =>
+        seedFieldSnapshot(database, "more-for-you:0", { ...SAVED_FEED, items: picks }),
+      // Records what the page reports as seen instead of storing it.
+      setup: (app) =>
+        app.evaluate(({ ipcMain }) => {
+          const seen: number[] = [];
+          (globalThis as { seenCards?: number[] }).seenCards = seen;
+          ipcMain.removeHandler("more:for-you-impression");
+          ipcMain.handle("more:for-you-impression", (_event, input: { tmdbId: number }) => {
+            seen.push(input.tmdbId);
+          });
+        }),
+    });
+    await waitForShell(session.window);
+  });
+  test.afterAll(async () => session?.close());
+  const card = (title: string) =>
+    forYou(session.window).getByRole("button", { name: `Open ${title}`, exact: true });
+  const seen = (): Promise<number[]> =>
+    session.app.evaluate(() => [...((globalThis as { seenCards?: number[] }).seenCards ?? [])]);
+
+  test("counts a card as shown only once it was on screen", async () => {
+    const { window } = session;
+    await openSection(window, "Movies & TV");
+    await expect(card("Fixture Wide Pick 1")).toHaveCount(1);
+    await card("Fixture Wide Pick 1").scrollIntoViewIfNeeded();
+    await expect.poll(seen).toContain(9300001);
+    expect(await seen()).not.toContain(9300020);
+    await card("Fixture Wide Pick 20").scrollIntoViewIfNeeded();
+    await expect.poll(seen).toContain(9300020);
+    const all = await seen();
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  test("Not interested on a title's page takes it out of the feed", async () => {
+    const { window } = session;
+    await openSection(window, "Movies & TV");
+    await card("Fixture Wide Pick 2").focus();
+    await window.keyboard.press("Enter");
+    const choice = window.getByRole("group", { name: "Your interest in Fixture Wide Pick 2" });
+    await choice.getByRole("button", { name: "Not interested" }).click();
+    await expect(choice.getByRole("button", { name: /^Not interested/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await window.getByRole("button", { name: "Back to Movies & TV" }).click();
+    await expect(card("Fixture Wide Pick 3")).toHaveCount(1);
+    await expect(card("Fixture Wide Pick 2")).toHaveCount(0);
+  });
+
+  test("turning activity learning off drops the feed built from it", async () => {
+    const { window } = session;
+    await openSection(window, "Movies & TV");
+    await expect(card("Fixture Wide Pick 3")).toHaveCount(1);
+    await window
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("button", { name: "Settings", exact: true })
+      .click({ position: { x: 30, y: 21 } });
+    await window.getByRole("tab", { name: "For You", exact: true }).click();
+    const toggle = window.getByRole("switch", { name: "Learn from my activity" });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    await window.keyboard.press("Escape");
+    await openSection(window, "Movies & TV");
+    await expect(window.locator(".more-page")).toBeVisible();
+    // This profile has no lists or ratings, so nothing is left to build a feed from.
+    await expect(forYou(window)).toHaveCount(0);
   });
 });

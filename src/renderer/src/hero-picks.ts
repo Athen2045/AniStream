@@ -1,3 +1,5 @@
+import type { TitleFeedbackRef } from "../../shared/contracts";
+
 /**
  * Personalized hero (user request 2026-10-08): each section's hero shows Trending until the viewer
  * has watched or read three titles there, then a mix of For You and "Because you watched/read"
@@ -136,6 +138,51 @@ export function saveHeroCache<T>(section: HeroSection, cache: HeroCache<T>): voi
   } catch {
     // Without storage the set lasts for this visit only.
   }
+}
+
+/** Bumped whenever a saved set is edited or cleared, so a hero on screen reads it again. */
+let revision = 0;
+const listeners = new Set<() => void>();
+
+export const heroRevision = (): number => revision;
+
+export function subscribeHero(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function changed(): void {
+  revision += 1;
+  for (const listener of listeners) listener();
+}
+
+/** Takes a "Not interested" title out of its section's saved set. */
+export function dropHeroTitle({ type, id }: TitleFeedbackRef): void {
+  const key = STORAGE_PREFIX + (type === "ANIME" || type === "MANGA" ? type : "MORE");
+  try {
+    const cache = JSON.parse(window.localStorage.getItem(key) ?? "null") as HeroCache<{
+      type?: string;
+      id?: number;
+    }> | null;
+    const slides = cache?.slides.filter(({ item }) => item.type !== type || item.id !== id);
+    if (!cache || !slides || slides.length === cache.slides.length) return;
+    // Fewer than two slides never count as a set, so the next feed builds a new one.
+    window.localStorage.setItem(key, JSON.stringify({ ...cache, slides }));
+  } catch {
+    return; // Unreadable: `readHeroCache` ignores it too.
+  }
+  changed();
+}
+
+/** Forgets every section's saved set, e.g. when what may shape it changes. */
+export function clearHeroCaches(): void {
+  try {
+    for (const section of ["ANIME", "MANGA", "MORE"] as const)
+      window.localStorage.removeItem(STORAGE_PREFIX + section);
+  } catch {
+    // Without storage no set was saved.
+  }
+  changed();
 }
 
 /** Fresh: younger than two days. Kept: none of its titles watched/read since it was saved. */

@@ -13,11 +13,22 @@ export interface HistoryAffinity {
   occurredAt: number;
 }
 
+/** Finished episodes or chapters that show a title is liked, not just tried. */
+const LIKED_UNITS = 3;
+
+/**
+ * `learn` false ("Learn from my activity" is off): what was watched or read here still keeps those
+ * titles out of the picks, but says nothing about taste.
+ */
 export function discoveryEvidence(
   activity: LocalActivity[],
   dashboard?: AniListDashboard,
+  learn = true,
 ): {
+  /** The newest titles with real progress, plus their ratings. */
   events: RecommendationEvent[];
+  /** Every distinct title with real progress, per type. */
+  progressed: Record<AniListMedia["type"], number>;
   media: AniListMedia[];
   excluded: Set<number>;
   history: HistoryAffinity[];
@@ -57,6 +68,7 @@ export function discoveryEvidence(
   for (const local of activity) {
     excluded.add(local.media.id);
     watched.add(local.media.id);
+    if (!learn) continue;
     if (!media.has(local.media.id)) media.set(local.media.id, local.media);
     const occurredAt = Date.parse(local.updatedAt);
     if ((evidence.get(local.media.id)?.occurredAt ?? 0) >= occurredAt) continue;
@@ -68,12 +80,15 @@ export function discoveryEvidence(
       source: local.media.type === "ANIME" ? "player" : "reader",
     });
   }
+  const progressed = { ANIME: 0, MANGA: 0 };
+  for (const event of evidence.values()) progressed[event.mediaType] += 1;
   const events = [...evidence.values()].sort((a, b) => b.occurredAt - a.occurredAt).slice(0, 24);
   const ids = new Set(events.map((event) => event.anilistId));
-  const history = historyAffinities(activity, dashboard);
+  const history = historyAffinities(learn ? activity : [], dashboard);
   const historyIds = new Set(history.map((row) => row.anilistId));
   return {
     events: [...events, ...ratings.filter((row) => ids.has(row.anilistId))],
+    progressed,
     media: [...media.values()].filter((row) => ids.has(row.id)),
     excluded,
     history,
@@ -120,11 +135,20 @@ export function historyAffinities(
     history.set(local.media.id, {
       anilistId: local.media.id,
       mediaType: local.media.type,
-      affinity: local.state === "completed" ? 0.5 : 0.35,
+      affinity: localAffinity(local),
       occurredAt: Number.isFinite(occurredAt) ? occurredAt : 0,
     });
   }
   return [...history.values()].filter((row) => row.affinity !== 0);
+}
+
+/**
+ * Local progress counts as liked once the whole title, or a few episodes or chapters of it, are
+ * finished. It reads the furthest finished unit, so starting the next one never lowers it.
+ */
+function localAffinity(local: LocalActivity): number {
+  const total = local.media.totalProgress ?? Number.POSITIVE_INFINITY;
+  return local.completedProgress >= Math.min(LIKED_UNITS, total) ? 0.5 : 0.35;
 }
 
 function entryAffinity(entry: AniListEntry, mean: number): number | undefined {

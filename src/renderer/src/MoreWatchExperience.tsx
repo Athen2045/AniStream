@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowLeftRight } from "lucide-react";
 import { takePlayerFocus } from "./player-focus";
+import { PlayerTitle } from "./PlayerTitle";
 import { PlayerStarting } from "./PlayerStarting";
 import appIcon from "./assets/app-icon.png";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -71,6 +72,7 @@ export function MoreWatchExperience({
   next,
   currentKeys = [],
   expectedMinutes,
+  episodeName,
   onClose,
 }: {
   item: MoreCatalogItem;
@@ -82,6 +84,8 @@ export function MoreWatchExperience({
   currentKeys?: readonly string[];
   /** TMDB runtime of this episode or movie, to catch a server playing another title. */
   expectedMinutes?: number;
+  /** TMDB's name for an episode, when the parent has that season. */
+  episodeName?: (season: number, episode: number) => string | undefined;
   onClose: () => void;
 }): React.JSX.Element {
   const rootRef = useRef<HTMLElement>(null);
@@ -145,8 +149,9 @@ export function MoreWatchExperience({
   const nextUp = useNextUp(next, currentKeys);
   // A server that maps the id to another title (a different length than TMDB's runtime) counts as
   // failed, so the next server is tried. Only for what was opened, not an episode it moved on to.
-  const onOpenedEpisode =
-    (snapshot.season ?? season) === season && (snapshot.episode ?? episode) === episode;
+  const playingSeason = snapshot.season ?? season;
+  const playingEpisode = snapshot.episode ?? episode;
+  const onOpenedEpisode = playingSeason === season && playingEpisode === episode;
   const wrongVideo = onOpenedEpisode && isWrongMoreVideo(snapshot.durationSeconds, expectedMinutes);
   const failed = Boolean(error) || snapshot.hasError || wrongVideo;
   // A player whose embed URL redirects posts from (and is addressed at) its frame origin.
@@ -395,6 +400,7 @@ export function MoreWatchExperience({
     <section
       ref={rootRef}
       className="watch-experience watch-experience--player more-watch-experience"
+      data-world="more"
       aria-label={`${item.title} player`}
     >
       <div
@@ -452,8 +458,13 @@ export function MoreWatchExperience({
           >
             <ArrowLeft size={18} aria-hidden="true" />
           </button>
-          {/* Title, fullscreen, and pause/play stay in the player's own controls; F still
-              toggles display fullscreen. */}
+          <PlayerTitle
+            title={item.title}
+            unit={item.type === "TV" ? `S${playingSeason} E${playingEpisode}` : undefined}
+            name={item.type === "TV" ? episodeName?.(playingSeason, playingEpisode) : undefined}
+          />
+          {/* Fullscreen and pause/play stay in the player's own controls; F still toggles display
+              fullscreen. */}
           {multiplePlayers && source ? (
             <button
               type="button"
@@ -462,7 +473,8 @@ export function MoreWatchExperience({
               title={`Switch player (${source.providerIndex + 1} of ${source.providerCount})`}
               onClick={switchPlayer}
             >
-              <ArrowLeftRight size={16} />
+              <ArrowLeftRight size={16} aria-hidden="true" />
+              <span>Switch player</span>
             </button>
           ) : null}
         </div>

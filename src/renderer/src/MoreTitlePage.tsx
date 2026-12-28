@@ -54,7 +54,7 @@ export function MoreTitlePage({
   completed,
   onSetStatus,
   onBack,
-  backLabel = "More",
+  backLabel = "Movies & TV",
   onProgressChanged,
   onOpenTitle,
 }: {
@@ -341,6 +341,11 @@ export function MoreTitlePage({
                 : undefined
               : detail?.runtimeMinutes
           }
+          episodeName={(season, episode) =>
+            seasonDetail?.seasonNumber === season
+              ? seasonDetail.episodes.find((candidate) => candidate.number === episode)?.name
+              : undefined
+          }
           onClose={() => {
             onProgressChanged();
             if (backToOrigin) {
@@ -352,22 +357,20 @@ export function MoreTitlePage({
           }}
         />
       ) : null}
+      <button
+        className="more-back more-back--arrow"
+        type="button"
+        aria-label={`Back to ${backLabel}`}
+        title={`Back to ${backLabel}`}
+        onClick={onBack}
+      >
+        <ArrowLeft size={18} aria-hidden="true" />
+      </button>
       <header className="more-title-hero">
         {backdrop ? (
           <img className="more-hero-art" src={backdrop} alt="" aria-hidden="true" />
         ) : null}
         <div className="more-hero-shade more-hero-shade--detail" aria-hidden="true" />
-        <div className="more-hero-top">
-          <button
-            className="more-back more-back--arrow"
-            type="button"
-            aria-label={`Back to ${backLabel}`}
-            title={`Back to ${backLabel}`}
-            onClick={onBack}
-          >
-            <ArrowLeft size={18} aria-hidden="true" />
-          </button>
-        </div>
         <div className="more-title-copy">
           <MoreTitleArt title={view.title} logoUrl={detail?.logoUrl} level={1} />
           {detail?.genres.length ? (

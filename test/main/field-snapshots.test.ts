@@ -122,6 +122,22 @@ describe("field snapshots", () => {
     expect(store.read("for-you:7:ANIME")?.value).toEqual(expected);
   });
 
+  it("applies an edit made while a load is still running", async () => {
+    const { store, snapshots } = setup();
+    let finish!: (value: unknown) => void;
+    const forYou = {
+      key: "for-you:7:ANIME",
+      load: () => new Promise<unknown>((done) => (finish = done)),
+      usable: isUsableDiscoveryFeed,
+    };
+    const loading = snapshots.get(forYou);
+    snapshots.update("for-you:7:ANIME", (value) => withoutDiscoveryTitle(value, 2));
+    finish({ status: "ready", items: [{ anilistId: 1 }, { anilistId: 2 }] });
+    const expected = { status: "ready", items: [{ anilistId: 1 }] };
+    expect(await loading).toMatchObject(expected);
+    expect(store.read("for-you:7:ANIME")?.value).toMatchObject(expected);
+  });
+
   it("retries an empty answer once in the background and saves the recovered copy", async () => {
     const { store, snapshots, runTimers } = setup();
     const load = vi

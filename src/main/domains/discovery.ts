@@ -4,7 +4,8 @@ import { registerTrustedIpcHandler } from "../ipc";
 import { DiscoveryService } from "../recommendations/discovery-service";
 import { buildTasteMap, tasteMapFingerprint } from "../recommendations/engine";
 import type { TasteMap } from "../../shared/taste-map";
-import { MoreDiscoveryService } from "../recommendations/more-discovery-service";
+import { isWatched, MoreDiscoveryService } from "../recommendations/more-discovery-service";
+import type { TitleFeedbackRef } from "../../shared/contracts";
 import type { TmdbClient } from "../tmdb";
 import { mergeMoreHistory } from "../more-library";
 import type { SimklService } from "../simkl/service";
@@ -36,22 +37,41 @@ export function registerDiscoveryDomain(
   // Waits only for the first-ever download (bounded); later refreshes run in the background.
   const prepareLinks = (): Promise<void> => links.prepare(5_000);
   // Local playback evidence plus the imported Simkl library, merged per title.
-  const moreHistory = () => mergeMoreHistory(database.listMoreHistory(), simkl?.history() ?? []);
+  // Without playback, titles watched here stay listed but carry only lists, marks and ratings.
+  const moreHistory = (playback = true) =>
+    mergeMoreHistory(
+      database
+        .listMoreHistory()
+        .map((entry) =>
+          playback ? entry : { ...entry, maxRatio: 0, maxPositionSeconds: 0, finishedEpisodes: 0 },
+        ),
+      simkl?.history() ?? [],
+    );
   // More titles watched past a player check; their anime counterparts leave Anime For You.
   const watchedMore = (): Set<string> =>
     new Set(
       moreHistory()
-        .filter(
-          (entry) =>
-            entry.finishedEpisodes > 0 ||
-            entry.maxRatio >= 0.25 ||
-            entry.trackerStatus === "completed",
-        )
+        .filter(isWatched)
         .map((entry) => `${entry.type}:${entry.tmdbId}`),
     );
   const personalization = database.personalization;
+  const learning = (): boolean => personalization.activitySignals();
+  const forgetShown = (): void => {
+    database.discovery.forgetShown();
+    database.moreDiscovery.forgetShown();
+  };
+  // Versions before 2026-12-28 kept these records after the switch was turned off.
+  if (!learning()) forgetShown();
+  // Feeds built with and without local activity are saved apart, so neither answers for the other.
+  const feedKey = (type: "ANIME" | "MANGA" | "MORE", learn = learning()): string =>
+    (type === "MORE" ? `more-for-you:${owner()}` : `for-you:v2:${owner()}:${type}`) +
+    (learn ? "" : ":lists");
+  const forgetFeeds = (learn: boolean): void => {
+    for (const type of ["ANIME", "MANGA", "MORE"] as const) snapshots?.forget(feedKey(type, learn));
+  };
   const service = new DiscoveryService({
     feedback: () => personalization.feedback(),
+    activitySignals: learning,
     links: () => links.index(),
     watchedMore,
     store: database.discovery,
@@ -84,28 +104,33 @@ export function registerDiscoveryDomain(
     if (!snapshots || !viewer) return load();
     return snapshots.get(
       {
-        key: `for-you:${viewer}:${type}`,
+        key: feedKey(type),
         load,
         usable: isUsableDiscoveryFeed,
-        adopt: (feed) => service.adopt(feed),
+        adopt: (feed) => service.adopt(type, feed),
       },
       fresh === true,
     );
   });
+  /** Takes a title the viewer rejected out of this viewer's saved feeds. */
+  const dropFromFeeds = (type: TitleFeedbackRef["type"], id: number): void => {
+    const more = type === "MOVIE" || type === "TV";
+    for (const learn of [true, false])
+      snapshots?.update(feedKey(more ? "MORE" : type, learn), (value) =>
+        more ? withoutMoreTitle(value, type, id) : withoutDiscoveryTitle(value, id),
+      );
+  };
   registerTrustedIpcHandler(origin, "discovery:feedback", (_event, input) => {
     service.feedback(input);
-    if (input.action !== "dismiss" || !snapshots) return;
-    for (const type of ["ANIME", "MANGA"] as const)
-      snapshots.update(`for-you:${owner()}:${type}`, (value) =>
-        withoutDiscoveryTitle(value, input.anilistId),
-      );
+    if (input.action !== "dismiss") return;
+    for (const type of ["ANIME", "MANGA"] as const) dropFromFeeds(type, input.anilistId);
   });
   registerTrustedIpcHandler(origin, "discovery:impressions", (_event, input) =>
     service.impressions(input),
   );
   const more = new MoreDiscoveryService({
     feedback: () => personalization.feedback(),
-    activitySignals: () => personalization.activitySignals(),
+    activitySignals: learning,
     collaborative: (ref) => simkl?.collaborative(ref),
     warmCollaborative: (refs) => simkl?.warmCollaborative(refs) ?? Promise.resolve(),
     links: () => links.index(),
@@ -156,7 +181,7 @@ export function registerDiscoveryDomain(
     if (!snapshots) return load();
     return snapshots.get(
       {
-        key: `more-for-you:${owner()}`,
+        key: feedKey("MORE"),
         load,
         usable: isUsableMoreFeed,
         adopt: (feed) => more.adopt(feed),
@@ -166,11 +191,11 @@ export function registerDiscoveryDomain(
   });
   registerTrustedIpcHandler(origin, "more:for-you-feedback", (_event, input) => {
     more.feedback(input);
-    if (input.action !== "dismiss" || !snapshots) return;
-    snapshots.update(`more-for-you:${owner()}`, (value) =>
-      withoutMoreTitle(value, input.type, input.tmdbId),
-    );
+    if (input.action === "dismiss") dropFromFeeds(input.type, input.tmdbId);
   });
+  registerTrustedIpcHandler(origin, "more:for-you-impression", (_event, input) =>
+    more.impression(input),
+  );
   const settings = () => ({
     activitySignals: personalization.activitySignals(),
     timeToPlay: personalization.timeToPlay(),
@@ -190,18 +215,17 @@ export function registerDiscoveryDomain(
   registerTrustedIpcHandler(origin, "personalization:set-hidden-tags", (_event, names) => {
     personalization.setHiddenTags(names);
     // Saved feeds may hold newly hidden titles; the next view rebuilds them.
-    const viewer = owner();
-    for (const key of [
-      `for-you:${viewer}:ANIME`,
-      `for-you:${viewer}:MANGA`,
-      `more-for-you:${viewer}`,
-    ])
-      snapshots?.forget(key);
+    forgetFeeds(true);
+    forgetFeeds(false);
     return settings();
   });
   registerTrustedIpcHandler(origin, "personalization:settings", settings);
   registerTrustedIpcHandler(origin, "personalization:set-activity", (_event, on) => {
     personalization.setActivitySignals(on);
+    if (!on) {
+      forgetShown();
+      forgetFeeds(true);
+    }
     return settings();
   });
   registerTrustedIpcHandler(origin, "personalization:time-to-play", (_event, section, seconds) => {
@@ -212,8 +236,9 @@ export function registerDiscoveryDomain(
   registerTrustedIpcHandler(origin, "personalization:feedback", (_event, ref) =>
     personalization.getFeedback(ref),
   );
-  registerTrustedIpcHandler(origin, "personalization:set-feedback", (_event, ref, value) =>
-    personalization.setFeedback(ref, value, Date.now()),
-  );
+  registerTrustedIpcHandler(origin, "personalization:set-feedback", (_event, ref, value) => {
+    personalization.setFeedback(ref, value, Date.now());
+    if (value === "not-interested") dropFromFeeds(ref.type, ref.id);
+  });
   return () => service.dispose();
 }

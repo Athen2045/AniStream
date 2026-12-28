@@ -1,6 +1,6 @@
-/* Airing schedule (ScheduleView.tsx, redesign 2026-10-31, mockup 13). Week is a row of day tabs
-   over the chosen day's ledger; Month is a wall calendar; "Ready for you" a strip below. The header,
-   segmented controls and ledger come from kit.css. */
+/* Airing schedule (ScheduleView.tsx, concept approved 2026-12-28). Week is a board of seven day
+   columns; Month is a wall calendar; "Ready for you" a poster row below. The header and segmented
+   controls come from kit.css, the poster cards from cards.css. */
 .schedule-page {
   min-height: 100vh;
   padding: calc(var(--app-navbar-height) + 32px) var(--page-gutter) 64px;
@@ -21,142 +21,157 @@
   align-items: center;
 }
 
-/* ---------- Week: day tabs ---------- */
-.schedule-days {
+/* ---------- Week: seven day columns ---------- */
+.schedule-board {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
-  margin-bottom: 24px;
 }
-.schedule-day {
-  display: grid;
-  gap: 4px;
+.schedule-column {
+  display: flex;
   min-width: 0;
-  padding: 12px 16px;
-  border: 0;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 8px 8px;
   border-radius: var(--r-card);
   background: var(--s1);
   box-shadow: inset 0 0 0 1px var(--line-1);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color var(--dur-fast) var(--ease),
-    box-shadow var(--dur-fast) var(--ease);
 }
-.schedule-day strong {
-  font-size: 16px;
-  font-weight: 500;
+.schedule-column.is-today {
+  background: var(--s3);
+  box-shadow: inset 0 0 0 1px var(--line-3);
 }
-.schedule-day span {
-  overflow: hidden;
-  color: var(--text-3);
-  font-size: 13px;
-  text-overflow: ellipsis;
+.schedule-column h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  padding: 0 4px;
+  font-size: 15px;
+  font-weight: 600;
   white-space: nowrap;
 }
-.schedule-day:hover {
-  background: var(--s2);
+.schedule-column h2 span {
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 400;
 }
-.schedule-day[aria-selected="true"] {
-  background: var(--s3);
-  box-shadow:
-    inset 0 0 0 1px var(--line-2),
-    inset 0 1px 0 rgb(255 255 255 / 0.06);
-}
-.schedule-day[aria-selected="true"] span {
+.schedule-column.is-today h2 span {
   color: var(--text-2);
 }
-
-/* ---------- Week: the chosen day's ledger ---------- */
-.schedule-row {
-  display: grid;
-  grid-template-columns: 96px 48px minmax(0, 1fr) 160px 144px;
-  gap: 16px;
-  align-items: center;
-  width: 100%;
-  min-height: 80px;
-  padding: 8px 24px;
+.schedule-column-empty {
+  margin: 0;
+  padding: 4px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.schedule-column-more {
+  align-self: flex-start;
+  min-height: 32px;
+  margin-top: auto;
+  padding: 0 8px;
   border: 0;
+  border-radius: var(--r-chip);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.schedule-column-more:hover,
+.schedule-column-more[aria-expanded="true"] {
+  background: var(--s4);
+  color: var(--text);
+}
+
+/* ---------- One show on one day ---------- */
+.schedule-card {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-chip);
   background: none;
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease);
 }
-.schedule-row:hover {
-  background: var(--s2);
-}
-.schedule-row:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
-.schedule-row-time {
-  display: grid;
-  gap: 2px;
-}
-.schedule-row-time time {
-  font-size: 16px;
-}
-.schedule-row-time small {
-  color: var(--text-3);
-  font-size: 13px;
-}
-.schedule-row.is-aired .schedule-row-time time {
-  color: var(--text-2);
-}
-.schedule-row-cover {
-  width: 48px;
-  height: 64px;
-  border-radius: 4px;
-  object-fit: cover;
-}
-.schedule-row-cover.cover-image-fallback,
-.schedule-catchup-cover.cover-image-fallback,
-.schedule-month-cover.cover-image-fallback {
-  display: grid;
-  place-items: center;
-  background: var(--s3);
-  font-size: 12px;
-}
-.schedule-row-title {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.schedule-row-title strong,
-.schedule-row-title small {
+.schedule-card-art {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  margin-bottom: 6px;
   overflow: hidden;
+  border-radius: var(--r-chip);
+  background: var(--s3);
+}
+.schedule-card-art > :first-child {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Covers are upright: keep the faces, which sit near the top. */
+  object-position: 50% 22%;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.schedule-card:hover .schedule-card-art > :first-child {
+  transform: scale(1.04);
+}
+.schedule-card-mark {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgb(8 9 9 / 0.78);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+.schedule-card strong {
+  overflow: hidden;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.schedule-row-title strong {
-  font-size: 15px;
-  font-weight: 500;
-}
-.schedule-row-title small {
+.schedule-card-meta {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 4px;
+  overflow: hidden;
   color: var(--text-3);
-  font-size: 13px;
+  font-size: 12px;
+  white-space: nowrap;
 }
-.schedule-row-episode {
+.schedule-column.is-today .schedule-card-meta {
   color: var(--text-2);
-  font-size: 14px;
 }
-.schedule-row-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-3);
-  font-size: 14px;
+.schedule-card-meta b {
+  color: var(--text);
+  font-weight: 600;
 }
-.schedule-row-status.is-new {
+.schedule-card-meta .is-new {
   color: var(--live);
 }
-.schedule-row-skeleton {
-  height: 80px;
-  background: linear-gradient(90deg, var(--s1), var(--s2), var(--s1)) 0 0 / 200% 100%;
+.schedule-card-meta svg {
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+.schedule-card:focus-visible,
+.schedule-column-more:focus-visible,
+.schedule-open-day-close:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.schedule-card-skeleton {
+  aspect-ratio: 16 / 13;
+  border-radius: var(--r-chip);
+  background: linear-gradient(90deg, var(--s2), var(--s3), var(--s2)) 0 0 / 200% 100%;
   animation: schedule-shimmer var(--load-shimmer, 1.6s) linear infinite;
 }
 @keyframes schedule-shimmer {
@@ -167,85 +182,70 @@
     background-position: -100% 0;
   }
 }
-.schedule-empty {
-  margin: 0;
-  padding: 32px 24px;
+
+/* ---------- A busy day in full, under the board ---------- */
+.schedule-open-day {
+  margin-top: 8px;
+  padding: 16px;
   border-radius: var(--r-panel);
   background: var(--s1);
   box-shadow: inset 0 0 0 1px var(--line-1);
-  color: var(--text-3);
-  font-size: 15px;
+  outline: none;
+  scroll-margin: 24px;
 }
-
-/* ---------- Ready for you ---------- */
-.schedule-catchup {
-  margin-top: 40px;
-}
-.schedule-catchup h2 {
+.schedule-open-day header {
   display: flex;
-  gap: 12px;
-  align-items: baseline;
-  margin: 0 0 16px;
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
 }
-.schedule-catchup h2 span {
+.schedule-open-day h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.schedule-open-day h2 span {
+  margin-left: 12px;
   color: var(--text-3);
   font-size: 14px;
   font-weight: 400;
 }
-.schedule-catchup-row {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-  scrollbar-width: thin;
-}
-.schedule-catchup-card {
+.schedule-open-day-close {
   display: grid;
-  flex: 0 0 256px;
-  grid-template-columns: 36px minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-  padding: 8px;
+  width: 32px;
+  height: 32px;
+  place-items: center;
   border: 0;
-  border-radius: var(--r-card);
-  background: var(--s1);
-  box-shadow: inset 0 0 0 1px var(--line-1);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
+  border-radius: var(--r-chip);
+  background: none;
+  color: var(--text-2);
   cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease);
 }
-.schedule-catchup-card:hover {
-  background: var(--s2);
+.schedule-open-day-close:hover {
+  background: var(--s3);
+  color: var(--text);
 }
-.schedule-catchup-cover {
-  width: 36px;
-  height: 48px;
-  border-radius: 4px;
-  object-fit: cover;
-}
-.schedule-catchup-copy {
+.schedule-open-day-grid {
   display: grid;
-  min-width: 0;
-  gap: 2px;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  gap: 16px 12px;
 }
-.schedule-catchup-copy strong,
-.schedule-catchup-copy span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+
+/* ---------- Ready for you ---------- */
+.schedule-ready {
+  --rail-card-width: clamp(120px, 9vw, 168px);
+  --rail-art-ratio: 0.72;
+  margin-top: 32px;
 }
-.schedule-catchup-copy strong {
-  font-size: 14px;
-  font-weight: 500;
-}
-.schedule-catchup-copy span {
+.schedule-ready-count {
   color: var(--text-3);
-  font-size: 13px;
+  font-size: 14px;
+}
+.rail-card > .schedule-ready-unit {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-2);
 }
 
 /* ---------- Month: a wall-calendar grid of the user's list ---------- */
@@ -381,25 +381,17 @@
   display: block;
   height: 40px;
   border-radius: var(--r-chip);
-  background: var(--skeleton-base);
 }
 
 @media (max-width: 1180px) {
-  .schedule-row {
-    grid-template-columns: 72px 48px minmax(0, 1fr) 128px;
-    padding: 8px 16px;
+  .schedule-board {
+    gap: 4px;
   }
-  .schedule-row-status:empty {
+  .schedule-column {
+    padding: 12px 4px 4px;
+  }
+  .schedule-card-countdown {
     display: none;
-  }
-  .schedule-row-status {
-    grid-column: 4;
-  }
-  .schedule-row-episode {
-    display: none;
-  }
-  .schedule-day {
-    padding: 12px;
   }
   .schedule-month-cell {
     min-height: 112px;
@@ -414,10 +406,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html:not([data-platform="win32"]) .schedule-row-skeleton {
+  html:not([data-platform="win32"]) .schedule-card-skeleton {
     animation: none;
   }
 }
-html[data-motion="reduce"] .schedule-row-skeleton {
+html[data-motion="reduce"] .schedule-card-skeleton {
   animation: none;
 }

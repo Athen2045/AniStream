@@ -22,7 +22,7 @@ test.describe("Embedded player focus", () => {
 
   test("the player frame has keyboard focus once it loads, so Space reaches it", async () => {
     const { window } = session;
-    await openSection(window, "More");
+    await openSection(window, "Movies & TV");
     const movies = window.getByRole("region", { name: "Trending Movies" });
     await movies.getByRole("button", { name: "Open Fixture Movie One" }).first().click();
     const details = window.getByRole("region", { name: "Fixture Movie One details" });

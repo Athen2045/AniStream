@@ -38,6 +38,31 @@ test.describe("Anime Continue Watching", () => {
   });
   test.afterAll(async () => session?.close());
 
+  test("leads with the show's title, then the episode", async () => {
+    const card = session.window.locator(".anime-continue-card").first();
+    await expect(card.locator(".anime-continue-name")).toHaveText("Fixture Continue Show");
+    await expect(card.locator(".anime-continue-where")).toHaveText("Episode 3");
+  });
+
+  test("outlines the picture and the window buttons for keyboard use", async () => {
+    const { window } = session;
+    const art = window.locator(".anime-continue-art").first();
+    const ring = () =>
+      art.evaluate((element) => getComputedStyle(element, "::after").borderTopStyle);
+    expect(await ring()).toBe("none");
+    // A key press first, so the focus counts as keyboard focus.
+    await window.keyboard.press("Tab");
+    await art.locator(".rail-art-hit").focus();
+    await expect.poll(ring).toBe("solid");
+    await window.keyboard.press("Tab");
+    const close = window.locator(".window-controls .window-close");
+    if (process.platform === "win32") {
+      await close.focus();
+      await expect(close).toHaveCSS("outline-style", "solid");
+    }
+    await window.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  });
+
   test("shows the X on hover; it removes the title, and Undo brings it back", async () => {
     const { window } = session;
     const row = window.getByRole("region", { name: "Continue watching" }).first();

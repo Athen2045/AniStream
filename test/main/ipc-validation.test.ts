@@ -24,6 +24,12 @@ describe("IPC argument validation", () => {
       ]),
     ).toThrow();
   });
+  it("keeps only the title of a seen Movies & TV card", () => {
+    const seen = { requestId: "valid-id", type: "TV", tmdbId: 5 };
+    expect(ipcArgValidators["more:for-you-impression"]([{ ...seen, extra: "x" }])).toEqual([seen]);
+    for (const bad of [{ requestId: "../bad" }, { type: "ANIME" }, { tmdbId: 0 }])
+      expect(() => ipcArgValidators["more:for-you-impression"]([{ ...seen, ...bad }])).toThrow();
+  });
   it("accepts only a boolean for window caption visibility", () => {
     expect(ipcArgValidators["window:caption-controls"]([false])).toEqual([false]);
     expect(() => ipcArgValidators["window:caption-controls"](["false"])).toThrow(/malformed/);

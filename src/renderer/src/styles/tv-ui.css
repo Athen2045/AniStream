@@ -10,8 +10,11 @@
   --app-navbar-height: 32px;
 }
 html[data-platform="darwin"] {
-  /* The native traffic lights sit over the top of the rail. */
-  --rail-top: 52px;
+  /* The native traffic lights sit over the top of the rail, level with Back (window-chrome.ts).
+     The rail is wide enough to centre them; its icons stay in the middle. */
+  --rail-width: 84px;
+  --rail-pad: 18px;
+  --rail-top: 64px;
 }
 
 /* Full-window media keeps its 48 px top band; its tools sit left of the app's window-controls
@@ -69,7 +72,7 @@ html[data-platform="win32"] {
   display: flex;
   flex-direction: column;
   width: var(--rail-open-width);
-  padding: var(--rail-top, 40px) 12px 16px;
+  padding: var(--rail-top, 40px) var(--rail-pad, 12px) 16px;
   background: var(--ink);
   clip-path: inset(0 var(--rail-hidden) 0 0);
   /* Closing: the labels go first, the edge follows. */
@@ -331,8 +334,16 @@ html[data-platform="win32"] {
     padding-bottom: 4px;
   }
 }
+/* The Mac's rail starts lower, under the traffic lights: at the smallest window heights the logo
+   row gives way so a signed-in viewer's extra row fits. */
+@media (max-height: 680px) {
+  html[data-platform="darwin"] .side-rail-logo {
+    height: 40px;
+    margin-bottom: 0;
+  }
+}
 
-/* ---------------------------------------------------------------- window controls (Windows) */
+/* ---------------------------------------------------------------- window dragging and controls */
 .window-drag-strip {
   position: fixed;
   z-index: 60;
@@ -342,6 +353,20 @@ html[data-platform="win32"] {
   left: calc(var(--rail-width) + var(--page-gutter) + 46px);
   right: 150px;
   height: 32px;
+  -webkit-app-region: drag;
+}
+/* macOS: no controls of ours at the top right, and the rail's empty top holds the traffic lights
+   (they stay clickable: macOS draws them above the page). Ends above the logo at --rail-top. */
+html[data-platform="darwin"] .window-drag-strip {
+  right: 0;
+}
+.window-drag-corner {
+  position: fixed;
+  z-index: 201;
+  top: 0;
+  left: 0;
+  width: var(--rail-width);
+  height: var(--rail-top);
   -webkit-app-region: drag;
 }
 /* Anything you can press stays pressable inside the drag strip. */
@@ -389,13 +414,82 @@ textarea,
 }
 .window-controls button:hover,
 .window-controls button:focus-visible {
-  outline: none;
   background: rgb(255 255 255 / 0.12);
   color: #fff;
+}
+.window-controls button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 .window-controls button.window-close:hover,
 .window-controls button.window-close:focus-visible {
   background: rgb(232 76 76 / 0.92);
+}
+
+/* ---------------------------------------------------------------- top band */
+/* The window controls and Back float over the page. At the top of a page they sit on the hero;
+   once it scrolls, this band fades in under them, so rows, arrows and text pass beneath instead of
+   showing through (2026-12-28). It darkens little by little with the scroll and has no hard lower
+   edge: over a hero it takes --top-band-scroll 360px, on plain pages, whose text and buttons reach
+   the controls sooner, 72px. Sticky tabs stop at --top-band. The fade follows the scroll position
+   itself, so it is not motion that Reduce motion should stop. */
+:root {
+  --top-band: 56px;
+}
+.app-shell {
+  --top-band-scroll: 72px;
+}
+.app-shell:has(.home-hero, .more-hero),
+.title-page {
+  --top-band-scroll: 360px;
+}
+.app-shell::before,
+.title-page::before {
+  content: "";
+  position: fixed;
+  z-index: 30;
+  inset: 0 0 auto var(--rail-width);
+  height: 88px;
+  background: linear-gradient(
+    180deg,
+    var(--ink) 30%,
+    color-mix(in srgb, var(--ink) 90%, transparent) 48%,
+    color-mix(in srgb, var(--ink) 58%, transparent) 66%,
+    color-mix(in srgb, var(--ink) 22%, transparent) 84%,
+    transparent
+  );
+  pointer-events: none;
+  /* Longhands: the CSS minifier folds the timeline into the shorthand, which Chromium rejects. */
+  animation-name: top-band-in;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: scroll(root);
+  animation-range: 0 var(--top-band-scroll);
+}
+/* A title page scrolls itself. */
+.title-page {
+  scroll-timeline: --title-page block;
+}
+.title-page::before {
+  animation-timeline: --title-page;
+}
+@keyframes top-band-in {
+  from {
+    visibility: hidden;
+    opacity: 0;
+  }
+  to {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+/* Focus and "scroll into view" land below the band, not under it. */
+html,
+.title-page {
+  scroll-padding-top: calc(var(--top-band) + 16px);
+}
+.title-tabs {
+  top: var(--top-band);
 }
 
 /* ---------------------------------------------------------------- Back: an arrow, level with them */
@@ -406,7 +500,7 @@ textarea,
 .more-title-page .more-back--arrow,
 .more-plain-top .more-back--arrow {
   position: fixed;
-  z-index: 6;
+  z-index: 31;
   top: 10px;
   left: calc(var(--rail-width) + var(--page-gutter));
   display: grid;
@@ -420,9 +514,6 @@ textarea,
   box-shadow: none;
   color: var(--text);
   backdrop-filter: blur(16px);
-}
-.more-title-page .more-hero-top:has(.more-back--arrow) {
-  top: 0;
 }
 .watch-player-back,
 .media-control-hotspot--back {
@@ -450,6 +541,42 @@ textarea,
   height: 38px;
   border-radius: var(--r-btn);
 }
+/* Windowed, the tool says what it does and the title sits beside Back (approved 2026-12-28).
+   Fullscreen keeps the bare icon, so nothing covers the provider's own controls. */
+.watch-caption-tool > span {
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.watch-experience--player:not(:fullscreen) .watch-caption-tool {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: auto;
+  padding: 0 14px 0 12px;
+}
+.player-title {
+  position: absolute;
+  top: 10px;
+  right: calc(var(--caption-controls-width) + 168px);
+  left: calc(var(--caption-inset-left) + 46px);
+  height: 38px;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 38px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player-title b {
+  color: var(--text);
+  font-weight: 600;
+}
+.watch-experience--player:fullscreen :is(.player-title, .watch-caption-tool > span) {
+  display: none;
+}
 .title-page .title-back svg,
 .more-title-page .more-back--arrow svg,
 .more-plain-top .more-back--arrow svg {
@@ -476,8 +603,11 @@ textarea,
 /* ---------------------------------------------------------------- sticky title tabs */
 /* The tabs stick just below Back and the window controls (10px + 38px + 10px). Once stuck, the
    strip above them is filled with the page colour, so content no longer scrolls by behind Back. */
-.title-page .title-tabs {
+.title-page .title-tabs,
+.profile-page .title-tabs {
   --tabs-stick-top: 58px;
+  /* Above the top band, whose soft edge would dim them. */
+  z-index: 31;
   top: var(--tabs-stick-top);
   container-type: scroll-state;
 }

@@ -1,4 +1,5 @@
 import type { BackgroundPreferences } from "../../shared/background";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
   Database,
@@ -21,6 +22,9 @@ import {
 } from "react";
 import type { PersonalizationSettings, SimklStatus } from "../../shared/contracts";
 import type { TasteMap } from "../../shared/taste-map";
+import { resetForYou } from "./for-you-cache";
+import { jumpPageTo } from "./page-scroll";
+import { folderTail } from "./platform";
 import { cachedArtworkUrl } from "../../shared/artwork";
 import { SourceLogo } from "./SourceLogo";
 import { ProfileLookDialog } from "./ProfileLookDialog";
@@ -118,7 +122,7 @@ export function SettingsView({
     setActive(id);
     if (focus) tabs.current[TABS.findIndex((entry) => entry.id === id)]?.focus();
     // Each tab starts at the top, even if the last one was scrolled.
-    if (window.scrollY > 0) window.scrollTo({ top: 0 });
+    if (window.scrollY > 0) jumpPageTo(0);
   };
   // Up/Down (and Home/End) move between tabs, as in a vertical tab list.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -257,7 +261,7 @@ function GeneralPane(): React.JSX.Element {
             options={[
               { value: "ANIME", label: "Anime" },
               { value: "MANGA", label: "Manga" },
-              { value: "MORE", label: "More" },
+              { value: "MORE", label: "Movies & TV" },
             ]}
           />
         </Row>
@@ -414,7 +418,7 @@ function ForYouPane(): React.JSX.Element {
   return (
     <>
       <div className="set-card">
-        <Row title="For You" hint="Suggestions on Anime, Manga and More">
+        <Row title="For You" hint="Suggestions on Anime, Manga, and Movies & TV">
           <Toggle
             label="For You"
             checked={preferences.forYou}
@@ -517,8 +521,8 @@ function DownloadSettingsCard(): React.JSX.Element | null {
 
 /** The last three parts of a folder path, enough to recognise it. */
 function shortFolder(folder: string): string {
-  const parts = folder.split(/[\\/]+/).filter(Boolean);
-  return parts.length > 3 ? `…\\${parts.slice(-3).join("\\")}` : folder;
+  const { tail, shortened } = folderTail(folder, 3);
+  return shortened ? `…${folder.includes("\\") ? "\\" : "/"}${tail}` : folder;
 }
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -845,6 +849,7 @@ function ProfileLookCard({ access }: { access: ViewerAccess }): React.JSX.Elemen
  * or list) to personalize For You. Off stops collecting and deletes the measurements.
  */
 function ActivitySignalsRow(): React.JSX.Element {
+  const queryClient = useQueryClient();
   const [settings, setSettings] = useState<PersonalizationSettings>();
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -857,15 +862,15 @@ function ActivitySignalsRow(): React.JSX.Element {
       alive = false;
     };
   }, []);
-  const names = { ANIME: "Anime", MANGA: "Manga", MORE: "More" } as const;
+  const names = { ANIME: "Anime", MANGA: "Manga", MORE: "Movies & TV" } as const;
   const timing = settings?.timeToPlay ?? [];
   return (
     <div className="set-row">
       <div className="set-text">
         <strong>Learn from my activity</strong>
         <span>
-          Uses what you start, finish, skip and mark here to improve For You. Off deletes what was
-          measured.{error ? ` ${error}` : ""}
+          Uses what you watch, read and skip here to improve For You. Off uses only your lists,
+          ratings and choices, and deletes what was measured.{error ? ` ${error}` : ""}
         </span>
         {timing.length ? (
           <ul className="set-stats" aria-label="Typical time to play">
@@ -886,7 +891,10 @@ function ActivitySignalsRow(): React.JSX.Element {
           setError(undefined);
           void window.anistream
             .setActivitySignals(on)
-            .then(setSettings)
+            .then((next) => {
+              setSettings(next);
+              void resetForYou(queryClient);
+            })
             .catch(() => setError("The setting could not be saved."));
         }}
       />

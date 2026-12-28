@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { AniListCatalogMedia } from "../../shared/contracts";
 import { CoverImage } from "./CoverImage";
 import { RailHoverActions } from "./RailHoverActions";
-import { formatMediaLabel } from "./format-label";
+import { mediaKindLabel } from "./format-label";
 import { friendlyRemoteError } from "./remote-error";
 
 export function CatalogCard({
@@ -40,7 +40,7 @@ export function CatalogCard({
         <RailHoverActions
           title={media.title}
           meta={[
-            formatMediaLabel(media.format),
+            mediaKindLabel(media),
             media.totalProgress
               ? `${media.totalProgress} ${media.type === "ANIME" ? "eps" : "ch"}`
               : undefined,
@@ -85,7 +85,7 @@ export function CatalogCard({
         {media.title}
       </button>
       <span className="card-metadata">
-        {formatMediaLabel(media.format)}
+        {mediaKindLabel(media)}
         {media.seasonYear ? ` · ${media.seasonYear}` : ""}
         {media.averageScore ? ` · ${media.averageScore}%` : ""}
       </span>

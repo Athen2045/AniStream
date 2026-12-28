@@ -4,7 +4,6 @@ import {
   buildLibraryShelves,
   defaultShelfKey,
   filterLibrary,
-  meanScore,
   readLibraryView,
   shelfFormats,
   writeLibraryView,
@@ -64,7 +63,7 @@ describe("Profile library shelves", () => {
     expect(shelfFormats(shelves[1])).toEqual(["MOVIE", "TV"]);
   });
 
-  it("filters by title and format, sorts, and averages each rated entry once", () => {
+  it("filters by title and format, and sorts", () => {
     const completed = buildLibraryShelves(groups, true)[1].entries;
     expect(
       filterLibrary(completed, { query: "", format: "MOVIE", sort: "UPDATED_DESC" }),
@@ -75,7 +74,6 @@ describe("Profile library shelves", () => {
     expect(
       filterLibrary(completed, { query: "title 2", format: "", sort: "TITLE_ASC" }),
     ).toHaveLength(1);
-    expect(meanScore(groups)).toEqual({ mean: 8, rated: 2 });
   });
 
   it("defaults to grid and remembers list view per library type", () => {

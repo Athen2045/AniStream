@@ -21,7 +21,15 @@ describe("window chrome", () => {
     const options = windowChromeOptions("win32");
     expect(options.titleBarStyle).toBe("hidden");
     expect(options).not.toHaveProperty("titleBarOverlay");
-    expect(windowChromeOptions("darwin")).toMatchObject({ titleBarOverlay: true });
+  });
+
+  it("puts the macOS traffic lights in the middle of the rail, level with Back", () => {
+    // The rail is 84 px wide and Back's middle is 30 px down (checked in test/ui/mac.e2e.ts);
+    // the three lights take about 60 x 14 px.
+    expect(windowChromeOptions("darwin")).toMatchObject({
+      titleBarOverlay: true,
+      trafficLightPosition: { x: (84 - 60) / 2, y: 30 - 14 / 2 },
+    });
   });
 
   it("hides the macOS traffic lights and leaves Windows to the renderer", () => {

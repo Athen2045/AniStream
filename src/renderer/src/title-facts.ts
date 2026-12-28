@@ -3,13 +3,18 @@ import type {
   AniListMediaDetail,
   MangaEnrichment,
 } from "../../shared/contracts";
-import { formatMediaLabel } from "./format-label";
+import { formatMediaLabel, mediaKindLabel } from "./format-label";
 import { decodeHtmlEntities } from "../../shared/text";
 
 export function titleKicker(media: AniListCatalogMedia, detail?: AniListMediaDetail): string[] {
   const parts: string[] = [];
   if (media.type === "MANGA") {
-    parts.push(publicationKind(detail?.countryOfOrigin, media.format));
+    parts.push(
+      mediaKindLabel(
+        { format: media.format, countryOfOrigin: detail?.countryOfOrigin ?? media.countryOfOrigin },
+        "Manga",
+      ),
+    );
     const start = detail?.startDate?.slice(0, 4);
     const end = detail?.endDate?.slice(0, 4);
     if (start) parts.push(end && end !== start ? `${start}–${end}` : start);
@@ -78,13 +83,6 @@ function formatFuzzyDate(value: string): string {
     ...(day ? { day: "numeric" } : {}),
     year: "numeric",
   });
-}
-
-function publicationKind(country?: string, format?: string): string {
-  if (format && format !== "MANGA") return formatMediaLabel(format);
-  if (country === "KR") return "Manhwa";
-  if (country === "CN" || country === "TW") return "Manhua";
-  return "Manga";
 }
 
 function countryName(country?: string): string | undefined {

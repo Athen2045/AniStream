@@ -666,8 +666,6 @@
   html:not([data-platform="win32"]) .vbar-btn,
   html:not([data-platform="win32"]) .vslider-track,
   html:not([data-platform="win32"]) .vslider-thumb,
-  html:not([data-platform="win32"]) .vmenu-switch,
-  html:not([data-platform="win32"]) .vmenu-switch::after,
   html:not([data-platform="win32"]) .vplayer-skip-fill {
     transition: none;
   }

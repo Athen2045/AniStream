@@ -101,16 +101,6 @@ export function filterLibrary(
     });
 }
 
-/** Mean of rated entries across both libraries; undefined when nothing is rated. */
-export function meanScore(groups: AniListGroup[]): { mean: number; rated: number } | undefined {
-  const seen = new Map<number, number>();
-  for (const group of groups)
-    for (const entry of group.entries) if (entry.score > 0) seen.set(entry.id, entry.score);
-  if (!seen.size) return undefined;
-  const total = [...seen.values()].reduce((sum, score) => sum + score, 0);
-  return { mean: total / seen.size, rated: seen.size };
-}
-
 const VIEW_KEY = "anistream.profile.view.";
 
 /** Grid by default; a viewer's choice of list view is remembered per library type. */

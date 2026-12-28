@@ -27,6 +27,8 @@ export interface HybridScored {
   rawScore: number;
   graph: number;
   content: number;
+  /** Below 1 when the title was shown on several days without being opened (`adjustScores`). */
+  fade?: number;
   /** Item key of the liked history title contributing the most graph weight. */
   seedKey?: string;
 }

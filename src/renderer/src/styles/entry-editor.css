@@ -1,0 +1,367 @@
+/* Title editor (approved 2026-12-28, prototypes/mockups/title-editor-2026-12/). White marks the chosen
+   status; the world colour is only on the progress line and Save. */
+.entry-editor-backdrop {
+  position: fixed;
+  z-index: 600;
+  inset: 0;
+  display: grid;
+  padding: 24px;
+  place-items: center;
+  background: rgb(0 0 0 / 0.7);
+  backdrop-filter: blur(12px);
+}
+.entry-editor {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: hidden auto;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-panel);
+  outline: none;
+  background: var(--s1);
+  box-shadow: 0 30px 90px var(--shadow-deep);
+}
+.entry-editor-band {
+  position: relative;
+  height: 132px;
+  overflow: hidden;
+  background: var(--s2);
+}
+.entry-editor-band img {
+  display: block;
+  width: 100%;
+  height: calc(100% - 1px);
+  object-fit: cover;
+}
+.entry-editor-band img.is-cover {
+  filter: blur(18px) brightness(0.6);
+  transform: scale(1.3);
+}
+.entry-editor-band::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 -1px;
+  background: linear-gradient(0deg, var(--s1), rgb(14 16 15 / 0.55) 55%, rgb(14 16 15 / 0.25));
+}
+.entry-editor-close {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-chip);
+  background: rgb(7 8 7 / 0.6);
+  color: var(--text);
+  cursor: pointer;
+}
+.entry-editor-close:hover {
+  border-color: var(--line-3);
+  background: rgb(7 8 7 / 0.85);
+}
+.entry-editor-header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  gap: 16px;
+  align-items: flex-end;
+  margin-top: -68px;
+  padding: 0 24px;
+}
+.entry-editor-header > img,
+.entry-editor-header > .cover-image-fallback {
+  width: 80px;
+  height: auto;
+  flex: none;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--r-chip);
+  box-shadow: 0 0 0 1px var(--line-2);
+  object-fit: cover;
+}
+.entry-editor-header > div {
+  min-width: 0;
+}
+.entry-editor-header h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.entry-editor-header p {
+  margin: 4px 0 2px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.entry-editor form {
+  padding: 20px 24px 24px;
+}
+.entry-editor-fields {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.entry-editor-field {
+  min-width: 0;
+}
+.entry-editor-field > span:first-child {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.entry-editor-statuses {
+  display: flex;
+  gap: 6px;
+}
+.entry-editor-statuses button {
+  height: 36px;
+  flex: 1 1 auto;
+  padding: 0 9px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-chip);
+  background: var(--s2);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.entry-editor-statuses button:hover {
+  border-color: var(--line-3);
+}
+.entry-editor-statuses button.is-active {
+  border-color: #fff;
+  background: #fff;
+  color: var(--ink);
+}
+
+/* ---------- Numbers ---------- */
+.entry-editor-numbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.entry-stepper {
+  display: flex;
+  height: 48px;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-card);
+  background: var(--s2);
+}
+.entry-stepper:focus-within {
+  border-color: var(--text);
+}
+.entry-stepper button {
+  display: grid;
+  width: 44px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.entry-stepper button:hover:not(:disabled) {
+  background: var(--s3);
+  color: var(--text);
+}
+.entry-stepper button:focus-visible {
+  outline-offset: -4px;
+}
+.entry-stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.entry-stepper label {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  gap: 5px;
+  align-items: baseline;
+  justify-content: center;
+  line-height: 46px;
+  cursor: text;
+}
+.entry-stepper input {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  text-align: right;
+}
+.entry-stepper input::placeholder {
+  color: var(--text-3);
+}
+.entry-stepper small {
+  color: var(--text-3);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.entry-progress {
+  display: block;
+  height: 4px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line-1);
+}
+.entry-progress i,
+.entry-score-bars i {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+}
+.entry-progress i {
+  background: var(--accent);
+}
+.entry-score-bars {
+  display: flex;
+  gap: 3px;
+  margin-top: 4px;
+}
+/* Taller than the bar it shows, so it is easy to hit. */
+.entry-score-bars button {
+  position: relative;
+  height: 16px;
+  flex: 1;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.entry-score-bars i {
+  position: relative;
+  border-radius: 2px;
+  background: var(--text);
+}
+.entry-score-bars button::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0;
+  border-radius: 2px;
+  background: var(--line-1);
+}
+.entry-score-bars button:hover::before {
+  background: var(--line-3);
+}
+
+/* ---------- Messages and actions ---------- */
+.entry-editor-offline {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgb(255 194 61 / 0.3);
+  border-radius: var(--r-card);
+  background: var(--secondary-amber-soft);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.entry-editor-offline::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+.entry-editor-offline b {
+  color: var(--text);
+}
+.entry-editor .error-banner {
+  margin: 20px 0 0;
+}
+.entry-editor-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line-1);
+}
+.entry-editor-actions button {
+  height: 44px;
+  flex: none;
+  padding: 0 18px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-btn);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.entry-editor-actions button:hover {
+  border-color: var(--line-3);
+}
+.entry-editor-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.entry-editor-actions .entry-editor-remove {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  margin-right: auto;
+  padding: 0 12px 0 0;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.entry-editor-actions .entry-editor-remove:hover {
+  color: var(--danger);
+}
+.entry-editor-actions .is-primary,
+.entry-editor-actions .is-danger {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.entry-editor-actions .is-primary:hover {
+  background: var(--accent-hover);
+}
+.entry-editor-actions .is-danger {
+  background: var(--danger);
+}
+.entry-editor-actions p {
+  min-width: 0;
+  flex: 1;
+  margin: 0 8px 0 0;
+  line-height: 1.35;
+}
+/* A long name takes two lines, then shortens; the buttons keep their size. */
+.entry-editor-actions p b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.entry-editor-actions p span {
+  display: block;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+}

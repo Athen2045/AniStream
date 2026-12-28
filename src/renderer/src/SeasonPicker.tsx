@@ -66,6 +66,8 @@ export function SeasonPicker({
   const [query, setQuery] = useState("");
   // Episodes watched per title, from this device's history (no network): the menu's progress bars.
   const [watchedById, setWatchedById] = useState<ReadonlyMap<number, number>>(() => new Map());
+  // The furthest episode opened per title, finished or not: "Watching · E4".
+  const [reachedById, setReachedById] = useState<ReadonlyMap<number, number>>(() => new Map());
   const [attempt, setAttempt] = useState(0);
   // Keyed by title and attempt: a result for anything else is simply not shown.
   const loadKey = `${media.id}:${attempt}`;
@@ -132,14 +134,15 @@ export function SeasonPicker({
       .getLocalActivity()
       .then((activity) => {
         if (!active) return;
-        const next = new Map<number, number>();
-        for (const entry of activity)
-          if (entry.media.type === "ANIME")
-            next.set(
-              entry.media.id,
-              Math.max(next.get(entry.media.id) ?? 0, entry.completedProgress),
-            );
-        setWatchedById(next);
+        const watched = new Map<number, number>();
+        const reached = new Map<number, number>();
+        for (const { media: title, completedProgress, unit } of activity)
+          if (title.type === "ANIME") {
+            watched.set(title.id, Math.max(watched.get(title.id) ?? 0, completedProgress));
+            reached.set(title.id, Math.max(reached.get(title.id) ?? 0, completedProgress, unit));
+          }
+        setWatchedById(watched);
+        setReachedById(reached);
       })
       .catch(() => undefined);
     return () => {
@@ -150,6 +153,22 @@ export function SeasonPicker({
   const listProgress = "listEntry" in media ? (media.listEntry?.progress ?? 0) : 0;
   const watchedOf = (id: number, current: boolean): number =>
     Math.max(watchedById.get(id) ?? 0, current ? listProgress : 0);
+
+  /** The open entry's mark: how far the viewer is, or a tick when they have not started it. */
+  function currentMark(total: number | undefined): React.JSX.Element {
+    const watched = watchedOf(media.id, true);
+    const listStatus = "listEntry" in media ? media.listEntry?.status : undefined;
+    const reached = Math.max(reachedById.get(media.id) ?? 0, watched);
+    if (listStatus !== "REPEATING" && total && watched >= total)
+      return <span className="season-picker-tag season-picker-tag--done">Watched</span>;
+    if (reached > 0 && listStatus !== "DROPPED" && listStatus !== "PAUSED")
+      return (
+        <span className="season-picker-tag">
+          Watching{total === 1 ? "" : ` · E${total ? Math.min(reached, total) : reached}`}
+        </span>
+      );
+    return <Check className="season-picker-tick" aria-hidden="true" size={18} />;
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -390,7 +409,7 @@ export function SeasonPicker({
                         ) : null}
                       </span>
                       {current ? (
-                        <span className="season-picker-tag">Watching</span>
+                        currentMark(total)
                       ) : total && progress >= total ? (
                         <span className="season-picker-tag season-picker-tag--done">Watched</span>
                       ) : null}
@@ -421,7 +440,7 @@ export function SeasonPicker({
                         {extra.media.seasonYear ? ` · ${extra.media.seasonYear}` : ""}
                       </small>
                     </span>
-                    {extra.current ? <span className="season-picker-tag">Watching</span> : null}
+                    {extra.current ? currentMark(extra.media.totalProgress) : null}
                   </button>
                 ))}
               </>

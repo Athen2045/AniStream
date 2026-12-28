@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   HERO_UNLOCK_TITLES,
   heroCacheState,
+  heroRevision,
   readHeroCache,
   saveHeroCache,
+  subscribeHero,
   type HeroCache,
   type HeroSection,
   type HeroSlide,
@@ -38,11 +40,14 @@ export function usePersonalHero<T>({
   build: () => Promise<HeroSlide<T>[]>;
   watchedSince: (item: T, savedAt: number) => boolean;
 }): HeroSlide<T>[] | undefined {
+  // A title marked Not interested leaves the saved set, also while the hero is on screen.
+  const revision = useSyncExternalStore(subscribeHero, heroRevision, heroRevision);
   const saved = useMemo(
-    () => (enabled && owner ? readHeroCache<T>(section, owner) : undefined),
-    [enabled, owner, section],
+    () => (enabled && owner && revision >= 0 ? readHeroCache<T>(section, owner) : undefined),
+    [enabled, owner, revision, section],
   );
-  const [built, setBuilt] = useState<HeroCache<T>>();
+  const [latest, setBuilt] = useState<HeroCache<T> & { revision: number }>();
+  const built = latest?.revision === revision ? latest : undefined;
   const buildRef = useRef(build);
   useEffect(() => {
     buildRef.current = build;
@@ -66,7 +71,7 @@ export function usePersonalHero<T>({
         if (!alive || slides.length < 2) return;
         const next = { owner, savedAt: Date.now(), slides };
         saveHeroCache(section, next);
-        setBuilt(next);
+        setBuilt({ ...next, revision: heroRevision() });
       })
       .catch(() => undefined);
     return () => {

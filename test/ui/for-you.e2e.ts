@@ -49,7 +49,21 @@ async function stubForYou(app: ElectronApplication): Promise<void> {
       calls.push({ channel: "for-you", type, fresh: fresh === true });
       return type === "ANIME"
         ? { ...feed, requestId: `anime-feed-${++version}` }
-        : { status: "learning", items: [], message: "Learning." };
+        : {
+            status: "ready",
+            requestId: "manga-feed",
+            items: [
+              ["KR", "Fixture Manhwa"],
+              ["CN", "Fixture Manhua"],
+              ["JP", "Fixture Manga"],
+            ].map(([origin, title], index) => ({
+              ...feed.items[0],
+              anilistId: 8300200 + index,
+              mediaType: "MANGA",
+              title,
+              origin,
+            })),
+          };
     });
     ipcMain.handle("discovery:feedback", (_event, input: Record<string, unknown>) => {
       calls.push({ channel: "feedback", action: input.action, anilistId: input.anilistId });
@@ -63,6 +77,30 @@ const calls = (app: ElectronApplication): Promise<Call[]> =>
 const animeLoads = async (app: ElectronApplication): Promise<Call[]> =>
   (await calls(app)).filter((call) => call.channel === "for-you" && call.type === "ANIME");
 const rail = (window: Page) => window.getByRole("region", { name: "For You recommendations" });
+
+test("For You offers no Refresh while it is still learning", async () => {
+  const session = await launchApp({
+    setup: async (app) => {
+      await stubForYou(app);
+      await app.evaluate(({ ipcMain }) => {
+        ipcMain.removeHandler("discovery:for-you");
+        ipcMain.handle("discovery:for-you", () => ({
+          status: "learning",
+          items: [],
+          message: "Watch or read three titles.",
+        }));
+      });
+    },
+  });
+  try {
+    await waitForShell(session.window);
+    await openSection(session.window, "Anime");
+    await expect(rail(session.window).getByText("Watch or read three titles.")).toBeVisible();
+    await expect(rail(session.window).getByRole("button", { name: "Refresh" })).toHaveCount(0);
+  } finally {
+    await session.close();
+  }
+});
 
 test.describe("Anime For You", () => {
   let session: TestApp;
@@ -98,6 +136,13 @@ test.describe("Anime For You", () => {
     await expect(rail(window).getByText("Fixture For You One").first()).toBeVisible();
     expect(await sawMissing()).toBe(false);
     expect(await animeLoads(app)).toHaveLength(1);
+  });
+
+  test("names manhwa and manhua by their country", async () => {
+    const { window } = session;
+    await openSection(window, "Manga");
+    await expect(rail(window).locator(".rail-badge")).toHaveText(["Manhwa", "Manhua", "Manga"]);
+    await openSection(window, "Anime");
   });
 
   test("Not interested hides the title and keeps Undo across sections", async () => {

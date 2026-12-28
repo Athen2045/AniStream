@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { motion } from "framer-motion";
-import { Minus, Plus, RefreshCw, X } from "lucide-react";
+import { Minus, Plus, Trash2, X } from "lucide-react";
 import type {
   AniListEntry,
   AniListEntryStatus,
@@ -11,7 +11,8 @@ import { CoverImage } from "./CoverImage";
 import { motionTransition } from "./motion";
 import { friendlyRemoteError } from "./remote-error";
 import { useAppReducedMotion } from "./useAppReducedMotion";
-import { formatMediaLabel } from "./format-label";
+import { barFill, fieldNumber, scoreText, typedCount, typedScore } from "./entry-fields";
+import { mediaKindLabel } from "./format-label";
 import { statusLabel } from "./profile-library";
 import { usePersonalLibrary } from "./PersonalLibraryProvider";
 
@@ -32,13 +33,13 @@ export function EntryEditor({
 }: {
   entry: AniListEntry;
   onSave: (input: UpdateAniListEntryInput) => Promise<void>;
-  onDelete: (entry: AniListEntry) => Promise<boolean>;
+  onDelete: (entry: AniListEntry) => Promise<void>;
   onClose: () => void;
 }): React.JSX.Element {
   const [status, setStatus] = useState(entry.status);
-  const [progress, setProgress] = useState(entry.progress);
-  const [score, setScore] = useState(entry.score);
-  const [notes, setNotes] = useState(entry.notes ?? "");
+  const [progress, setProgress] = useState(String(entry.progress));
+  const [score, setScore] = useState(scoreText(entry.score));
+  const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const anime = entry.media.type === "ANIME";
   // Earlier changes still waiting (or no network) means this save will be queued on the device.
@@ -47,10 +48,21 @@ export function EntryEditor({
     libraryState.pending > 0 || (typeof navigator !== "undefined" && navigator.onLine === false);
   const [error, setError] = useState<string>();
   const dialog = useRef<HTMLElement>(null);
-  const callbacks = useRef({ busy, onClose });
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const keep = () => {
+    flushSync(() => setRemoving(false));
+    removeButton.current?.focus();
+  };
+  // Escape answers "keep" to an open question before it closes the editor.
+  const escape = () => {
+    if (busy) return;
+    if (removing) keep();
+    else onClose();
+  };
+  const onEscape = useRef(escape);
   useEffect(() => {
-    callbacks.current = { busy, onClose };
-  }, [busy, onClose]);
+    onEscape.current = escape;
+  });
   const reducedMotion = useAppReducedMotion();
   useEffect(() => {
     const previousFocus = document.activeElement;
@@ -61,12 +73,12 @@ export function EntryEditor({
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopImmediatePropagation();
-        if (!callbacks.current.busy) callbacks.current.onClose();
+        onEscape.current();
       }
       if (event.key !== "Tab") return;
       const elements = Array.from(
         dialog.current?.querySelectorAll<HTMLElement>(
-          "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary",
+          "button:not(:disabled):not([tabindex='-1']), input:not(:disabled)",
         ) ?? [],
       ).filter((element) => element.getClientRects().length > 0);
       const first = elements[0],
@@ -93,7 +105,7 @@ export function EntryEditor({
         previousFocus.focus({ preventScroll: true });
       else
         document
-          .querySelector<HTMLElement>(".library-toolbar button, .avatar-button")
+          .querySelector<HTMLElement>(".library-toolbar button")
           ?.focus({ preventScroll: true });
     };
   }, []);
@@ -103,11 +115,17 @@ export function EntryEditor({
     setError(undefined);
     try {
       if (remove) {
-        if (await onDelete(entry)) onClose();
+        await onDelete(entry);
       } else {
-        await onSave({ id: entry.id, status, progress, score, notes });
-        onClose();
+        // Notes written on AniList are left out, so they stay as they are.
+        await onSave({
+          id: entry.id,
+          status,
+          progress: fieldNumber(progress),
+          score: fieldNumber(score),
+        });
       }
+      onClose();
     } catch (reason) {
       setError(
         friendlyRemoteError(reason, {
@@ -120,6 +138,18 @@ export function EntryEditor({
       setBusy(false);
     }
   }
+  const total = entry.media.totalProgress || undefined;
+  const facts = [
+    mediaKindLabel(entry.media, anime ? "Anime" : "Manga"),
+    total
+      ? `${total} ${anime ? "episode" : "chapter"}${total === 1 ? "" : "s"}`
+      : entry.media.status === "RELEASING"
+        ? "Ongoing"
+        : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const rating = fieldNumber(score);
   return createPortal(
     <motion.div
       className="entry-editor-backdrop"
@@ -132,6 +162,7 @@ export function EntryEditor({
     >
       <motion.section
         className="entry-editor"
+        data-world={anime ? "anime" : "manga"}
         ref={dialog}
         role="dialog"
         aria-modal="true"
@@ -163,13 +194,8 @@ export function EntryEditor({
         <header className="entry-editor-header">
           <CoverImage src={entry.media.coverUrl} title={entry.media.title} />
           <div>
-            <span>
-              {formatMediaLabel(entry.media.format, anime ? "Anime" : "Manga")}
-              {entry.media.totalProgress
-                ? ` · ${entry.media.totalProgress} ${anime ? "episodes" : "chapters"}`
-                : ""}
-            </span>
             <h2 id="entry-editor-title">{entry.media.title}</h2>
+            <p>{facts}</p>
           </div>
         </header>
         <form
@@ -182,7 +208,7 @@ export function EntryEditor({
             <div className="entry-editor-field">
               <span id="entry-status-label">Status</span>
               <div
-                className="entry-status-chips"
+                className="entry-editor-statuses"
                 role="radiogroup"
                 aria-labelledby="entry-status-label"
               >
@@ -200,39 +226,64 @@ export function EntryEditor({
                 ))}
               </div>
             </div>
-            <div className="editor-row">
-              <Stepper
-                label={anime ? "Episodes watched" : "Chapters read"}
-                value={progress}
-                min={0}
-                max={entry.media.totalProgress}
-                step={1}
-                onChange={setProgress}
-              />
-              <Stepper
-                label="Your score"
-                value={score}
-                min={0}
-                max={10}
-                step={0.5}
-                onChange={setScore}
-              />
+            <div className="entry-editor-numbers">
+              <div className="entry-editor-field">
+                <span>{anime ? "Episodes watched" : "Chapters read"}</span>
+                <Stepper
+                  label={anime ? "Episodes watched" : "Chapters read"}
+                  text={progress}
+                  max={total}
+                  step={1}
+                  note={total ? `of ${total}` : undefined}
+                  accept={(text) => typedCount(text, total)}
+                  format={String}
+                  onChange={setProgress}
+                />
+                {total ? (
+                  <span className="entry-progress" aria-hidden="true">
+                    <i
+                      style={{
+                        transform: `scaleX(${Math.min(1, fieldNumber(progress) / total)})`,
+                      }}
+                    />
+                  </span>
+                ) : null}
+              </div>
+              <div className="entry-editor-field">
+                <span>Your score</span>
+                <Stepper
+                  label="Your score"
+                  text={score}
+                  max={10}
+                  step={0.5}
+                  note="/ 10"
+                  placeholder="–"
+                  accept={typedScore}
+                  format={scoreText}
+                  onChange={setScore}
+                />
+                {/* A shortcut for the mouse; the box above does the same from the keyboard. */}
+                <span className="entry-score-bars">
+                  {Array.from({ length: 10 }, (_, index) => index + 1).map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      tabIndex={-1}
+                      aria-label={`${value} out of 10`}
+                      title={rating === value ? "Clear your score" : `${value} out of 10`}
+                      onClick={() => setScore(rating === value ? "" : String(value))}
+                    >
+                      <i style={{ transform: `scaleX(${barFill(rating, value)})` }} />
+                    </button>
+                  ))}
+                </span>
+              </div>
             </div>
-            <label className="entry-editor-field">
-              <span>Notes</span>
-              <textarea
-                value={notes}
-                placeholder="Add a private note…"
-                onChange={(event) => setNotes(event.target.value)}
-                rows={3}
-              />
-            </label>
             {offline ? (
               <p className="entry-editor-offline" role="status">
-                <RefreshCw size={15} aria-hidden="true" />
                 <span>
-                  <b>AniList is unreachable.</b> Saving keeps this change on this device and shows
-                  it right away; AniStream sends it to AniList automatically when it is back.
+                  <b>AniList is unreachable.</b> Your change is saved on this device and sent when
+                  AniList is back.
                 </span>
               </p>
             ) : null}
@@ -242,21 +293,47 @@ export function EntryEditor({
               {error}
             </p>
           ) : null}
-          <footer className="editor-actions">
-            <button
-              className="delete-button"
-              type="button"
-              disabled={busy}
-              onClick={() => void submit(true)}
-            >
-              Remove from library
-            </button>
-            <button className="secondary-button" type="button" disabled={busy} onClick={onClose}>
-              Cancel
-            </button>
-            <button className="save-button title-primary" type="submit" disabled={busy}>
-              {busy ? "Saving…" : offline ? "Save on this device" : "Save changes"}
-            </button>
+          <footer className="entry-editor-actions">
+            {removing ? (
+              <>
+                <p id="entry-remove-question">
+                  <b title={entry.media.title}>Remove {entry.media.title}?</b>
+                  <span>It also leaves your AniList.</span>
+                </p>
+                <button key="keep" type="button" autoFocus disabled={busy} onClick={keep}>
+                  Keep
+                </button>
+                <button
+                  key="remove"
+                  type="button"
+                  className="is-danger"
+                  aria-describedby="entry-remove-question"
+                  disabled={busy}
+                  onClick={() => void submit(true)}
+                >
+                  {busy ? "Removing…" : "Remove"}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  ref={removeButton}
+                  type="button"
+                  className="entry-editor-remove"
+                  disabled={busy}
+                  onClick={() => setRemoving(true)}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                  Remove from library
+                </button>
+                <button type="button" disabled={busy} onClick={onClose}>
+                  Cancel
+                </button>
+                <button type="submit" className="is-primary" disabled={busy}>
+                  {busy ? "Saving…" : offline ? "Save on this device" : "Save changes"}
+                </button>
+              </>
+            )}
           </footer>
         </form>
       </motion.section>
@@ -265,54 +342,80 @@ export function EntryEditor({
   );
 }
 
+/** A number to type, with a button on each side for one step less or more. */
 function Stepper({
   label,
-  value,
-  min,
-  max,
+  text,
+  max = Infinity,
   step,
+  note,
+  placeholder = "0",
+  accept,
+  format,
   onChange,
 }: {
   label: string;
-  value: number;
-  min: number;
+  text: string;
   max?: number;
   step: number;
-  onChange: (value: number) => void;
+  note?: string;
+  placeholder?: string;
+  accept: (text: string) => string | undefined;
+  /** A stepped number as text. */
+  format: (value: number) => string;
+  onChange: (text: string) => void;
 }): React.JSX.Element {
-  const clamp = (next: number) =>
-    Math.min(max ?? Number.MAX_SAFE_INTEGER, Math.max(min, Math.round(next / step) * step));
+  const value = fieldNumber(text);
+  const move = (by: number) => onChange(format(Math.min(max, Math.max(0, value + by))));
   return (
-    <label className="entry-editor-field">
-      <span>{label}</span>
-      <span className="entry-stepper">
-        <button
-          type="button"
-          aria-label={`Decrease ${label.toLocaleLowerCase()}`}
-          disabled={value <= min}
-          onClick={() => onChange(clamp(value - step))}
-        >
-          <Minus size={15} />
-        </button>
+    <span className="entry-stepper">
+      <button
+        type="button"
+        aria-label={`Decrease ${label.toLocaleLowerCase()}`}
+        disabled={value <= 0}
+        onClick={() => move(-step)}
+      >
+        <Minus size={16} />
+      </button>
+      <label
+        onMouseDown={(event) => {
+          // The first click selects the whole number, so typing replaces it; the browser would put
+          // the caret there instead. A second click places the caret.
+          const input = event.currentTarget.querySelector("input");
+          if (!input || document.activeElement === input) return;
+          event.preventDefault();
+          input.focus();
+        }}
+      >
         <input
-          type="number"
-          min={min}
-          max={max}
-          step={step}
-          required
-          value={value}
-          onChange={(event) => onChange(Number(event.target.value))}
+          type="text"
+          inputMode={step < 1 ? "decimal" : "numeric"}
+          autoComplete="off"
+          aria-label={label}
+          placeholder={placeholder}
+          value={text}
+          style={{ width: `${Math.max(1, text.length) + 0.3}ch` }}
+          onFocus={(event) => event.target.select()}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+            event.preventDefault();
+            move(event.key === "ArrowUp" ? step : -step);
+          }}
+          onChange={(event) => {
+            const next = accept(event.target.value);
+            if (next !== undefined) onChange(next);
+          }}
         />
-        {max !== undefined ? <small>/ {max}</small> : null}
-        <button
-          type="button"
-          aria-label={`Increase ${label.toLocaleLowerCase()}`}
-          disabled={max !== undefined && value >= max}
-          onClick={() => onChange(clamp(value + step))}
-        >
-          <Plus size={15} />
-        </button>
-      </span>
-    </label>
+        {note ? <small>{note}</small> : null}
+      </label>
+      <button
+        type="button"
+        aria-label={`Increase ${label.toLocaleLowerCase()}`}
+        disabled={value >= max}
+        onClick={() => move(step)}
+      >
+        <Plus size={16} />
+      </button>
+    </span>
   );
 }

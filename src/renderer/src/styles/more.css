@@ -3,7 +3,6 @@
 .more-title-page {
   --more-glass: rgb(20 24 21 / 0.55);
   --more-glass-line: rgb(255 255 255 / 0.13);
-  --more-accent: #2f9a6c;
   --more-star: #f5c451;
   position: relative;
   min-height: 100vh;
@@ -20,16 +19,6 @@
 }
 .more-hero {
   height: clamp(560px, 84vh, 820px);
-}
-.more-hero--skeleton {
-  background: linear-gradient(
-    110deg,
-    var(--skeleton-base) 30%,
-    var(--skeleton-shine) 50%,
-    var(--skeleton-base) 70%
-  );
-  background-size: 200% 100%;
-  animation: more-shimmer 1.6s linear infinite;
 }
 .more-hero-art {
   position: absolute;
@@ -262,43 +251,56 @@ html[data-motion="reduce"] .more-title-art.is-fading-in img {
 }
 
 /* Carousel dots (shared by More and the Anime/Manga catalog hero) */
+/* The dots stay small; each button around one is 24 × 32px, big enough to hit. The negative
+   margin takes that padding back, so the row still lines up with the page gutter. */
 .hero-dots {
   display: flex;
   align-items: center;
-  gap: 8px;
+  margin: -12px -8px;
 }
 .more-hero-dots {
   position: absolute;
   z-index: 2;
   right: var(--page-gutter);
   bottom: clamp(104px, 13.5vh, 148px);
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 .hero-dots button {
   position: relative;
-  width: 7px;
-  height: 7px;
+  width: 24px;
+  height: 32px;
   padding: 0;
-  overflow: hidden;
   border: 0;
-  border-radius: var(--r-panel);
-  background: rgb(255 255 255 / 0.42);
+  border-radius: var(--r-chip);
+  background: none;
   cursor: pointer;
   transition: width var(--motion-standard) var(--motion-ease);
 }
+.hero-dots button::before {
+  content: "";
+  position: absolute;
+  inset: 12px 8px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.42);
+}
+.hero-dots button:hover::before {
+  background: rgb(255 255 255 / 0.75);
+}
 .hero-dots button.active {
-  width: 30px;
+  width: 46px;
+}
+.hero-dots button.active::before {
   background: rgb(255 255 255 / 0.3);
 }
-.hero-dots button.active:not(:has(span)) {
+.hero-dots button.active:not(:has(span))::before {
   background: #fff;
+}
+.hero-dots button:focus-visible {
+  outline-offset: -2px;
 }
 .hero-dots span {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
+  inset: 12px 8px;
+  border-radius: 4px;
   background: #fff;
   transform-origin: left;
   animation: more-dot-fill linear forwards;
@@ -314,12 +316,6 @@ html[data-motion="reduce"] .more-title-art.is-fading-in img {
     transform: scaleX(1);
   }
 }
-@keyframes more-shimmer {
-  to {
-    background-position: -200% 0;
-  }
-}
-
 /* Sections */
 .more-content {
   position: relative;
@@ -543,7 +539,6 @@ html[data-motion="reduce"] .more-title-art.is-fading-in img {
 
 /* Continue Watching */
 .more-continue {
-  display: grid;
   flex: 0 0 clamp(250px, 22vw, 320px);
   gap: 3px;
 }
@@ -551,7 +546,6 @@ html[data-motion="reduce"] .more-title-art.is-fading-in img {
   position: relative;
   display: block;
   aspect-ratio: 16 / 9;
-  margin-bottom: 9px;
   padding: 0;
   overflow: hidden;
   border: 0;
@@ -567,7 +561,6 @@ html[data-motion="reduce"] .more-title-art.is-fading-in img {
   object-fit: cover;
   transition: transform var(--motion-emphasis) var(--motion-ease);
 }
-.more-continue-play,
 .more-episode-play {
   position: absolute;
   inset: 0;
@@ -578,15 +571,12 @@ html[data-motion="reduce"] .more-title-art.is-fading-in img {
   opacity: 0;
   transition: opacity var(--motion-fast);
 }
-.more-continue-play svg,
 .more-episode-play svg {
   box-sizing: content-box;
   padding: 15px;
   border-radius: 50%;
   background: #fff;
 }
-.more-continue-art:hover .more-continue-play,
-.more-continue-art:focus-visible .more-continue-play,
 .more-episode-art:hover .more-episode-play,
 .more-episode-art:focus-visible .more-episode-play,
 .more-episode.current .more-episode-play {
@@ -605,7 +595,7 @@ html[data-motion="reduce"] .more-title-art.is-fading-in img {
 .more-progress span {
   display: block;
   height: 100%;
-  background: var(--more-accent);
+  background: var(--accent);
 }
 .more-continue strong {
   overflow: hidden;
@@ -821,7 +811,7 @@ html[data-motion="reduce"] .more-title-art.is-fading-in img {
 }
 .more-episode p.more-episode-now {
   margin-top: 6px;
-  color: var(--more-accent);
+  color: var(--accent);
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.7px;
@@ -845,7 +835,7 @@ html[data-motion="reduce"] .more-title-art.is-fading-in img {
   color: var(--muted);
 }
 .more-episode.current .more-episode-art {
-  outline: 2px solid var(--more-accent);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 .more-episode.watched .more-episode-art img {
@@ -882,18 +872,8 @@ html[data-motion="reduce"] .more-title-art.is-fading-in img {
   width: 26px;
   height: 26px;
   border-radius: var(--r-chip);
-  background: var(--more-accent);
-  color: #fff;
-}
-.more-episode--skeleton .more-episode-art {
-  background: linear-gradient(
-    110deg,
-    var(--skeleton-base) 30%,
-    var(--skeleton-shine) 50%,
-    var(--skeleton-base) 70%
-  );
-  background-size: 200% 100%;
-  animation: more-shimmer 1.6s linear infinite;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 @media (max-width: 1100px) {
@@ -912,10 +892,6 @@ html[data-motion="reduce"] .more-title-art.is-fading-in img {
   .more-continue-art img,
   .more-episode-art img {
     transition: none;
-  }
-  .more-hero--skeleton,
-  .more-episode--skeleton .more-episode-art {
-    animation: none;
   }
 }
 
@@ -1165,14 +1141,6 @@ html[data-motion="reduce"] .more-title-art.is-fading-in img {
   height: 112px;
   filter: grayscale(1) brightness(1.6);
 }
-.more-availability-logo.is-pulsing {
-  animation: more-availability-pulse 1.6s ease-in-out infinite;
-}
-.more-availability-label {
-  font-size: clamp(1.4rem, 3vw, 2.3rem);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
 .more-availability h3 {
   margin: 0;
   font-size: clamp(1.5rem, 3.4vw, 2.6rem);
@@ -1213,23 +1181,6 @@ html[data-motion="reduce"] .more-title-art.is-fading-in img {
   outline: 2px solid #fff;
   outline-offset: 3px;
 }
-@keyframes more-availability-pulse {
-  0%,
-  100% {
-    opacity: 0.55;
-    transform: scale(0.94);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .more-availability-logo.is-pulsing {
-    animation: none;
-  }
-}
-
 /* "+" save menu (MoreSaveMenu), portalled to <body> so rails never clip it. */
 .more-save-menu {
   position: fixed;

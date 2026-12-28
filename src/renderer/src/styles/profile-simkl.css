@@ -97,63 +97,24 @@ a.rating-chip:hover {
     transparent 2px 9px
   );
 }
-.profile-edit-look {
-  position: absolute;
-  z-index: 3;
-  top: calc(var(--app-navbar-height) + 16px);
-  right: var(--page-gutter);
-  display: inline-flex;
+.profile-credits {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  height: 36px;
-  padding: 0 15px;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: var(--r-chip);
-  background: rgb(7 8 7 / 0.55);
-  color: #fff;
-  font-size: 13.5px;
-  font-weight: 600;
-  backdrop-filter: blur(12px);
+  margin: 32px var(--page-gutter) 0;
+  color: var(--text-3);
+  font-size: 13px;
 }
-.profile-edit-look:hover {
-  background: rgb(7 8 7 / 0.75);
-}
-.profile-source {
+.profile-credits a {
   display: inline-flex;
-  gap: 7px;
+  gap: 6px;
   align-items: center;
+  color: var(--text-2);
+  text-decoration: none;
 }
-.profile-plus {
-  margin: 0 3px;
-  color: var(--muted);
-  font-style: normal;
-}
-.profile-stat-pair--both {
-  gap: 16px 24px;
-}
-.profile-stat-pair--both > div + div {
-  padding-left: 24px;
-}
-.profile-stat-pair--both span {
-  white-space: nowrap;
-}
-.profile-sync-source {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-}
-.profile-page--simkl .profile-connected {
-  color: var(--success);
-}
-.profile-page--simkl .profile-connected::before {
-  background: var(--success);
-  box-shadow: none;
-}
-.profile-simkl-link {
-  margin-left: auto;
-}
-.profile-simkl-link + .profile-anilist-link {
-  margin-left: 8px;
+.profile-credits a:hover {
+  color: var(--text);
 }
 
 /* ---------------- Simkl library ---------------- */
@@ -219,7 +180,7 @@ a.rating-chip:hover {
 .simkl-card-progress span {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--gold);
 }
 .simkl-card strong {
   margin: 8px 1px 3px;

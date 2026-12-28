@@ -21,7 +21,10 @@ export interface PersonalizationStore {
   setFeedback(ref: TitleFeedbackRef, value: TitleFeedbackValue, now: number): void;
   /** On unless the viewer turned it off. */
   activitySignals(): boolean;
-  /** Turning it off also deletes the measurements collected so far. */
+  /**
+   * Turning it off also deletes the time-to-play measurements; the discovery stores hold the
+   * shown-title records and forget them separately (`forgetShown`).
+   */
   setActivitySignals(on: boolean): void;
   recordTimeToPlay(section: PersonalizationSection, seconds: number, now: number): void;
   timeToPlay(): TimeToPlaySummary[];

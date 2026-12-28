@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { OwnAnimePlayer } from "./player/OwnAnimePlayer";
+import { PlayerTitle } from "./PlayerTitle";
 import { ArrowLeft, ArrowLeftRight, Play } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useMediaFullscreen } from "./useMediaFullscreen";
@@ -338,6 +339,8 @@ export function AnimeWatchExperience({
     setRetryCount((count) => count + 1);
   }, [activePlayer, media.id, players]);
   const playerPosition = Math.max(0, players.indexOf(activePlayer ?? "")) + 1;
+  const ownPlayer = Boolean(usingBackup || downloadedEpisode || (!source && !loadingPlayback));
+  const listedEpisode = activeSeason?.episodes.find((item) => item.number === activeEpisode.number);
   const canSwitchPlayer = players.length > 1 && !downloadedEpisode && !loadingPlayback;
 
   const content = (
@@ -419,6 +422,17 @@ export function AnimeWatchExperience({
             >
               <ArrowLeft size={18} aria-hidden="true" />
             </button>
+            {ownPlayer ? null : (
+              <PlayerTitle
+                title={media.title}
+                unit={media.format === "MOVIE" ? undefined : `E${activeEpisode.number}`}
+                name={
+                  media.format === "MOVIE"
+                    ? undefined
+                    : (listedEpisode?.title ?? activeEpisode.title)
+                }
+              />
+            )}
             {canSwitchPlayer ? (
               <button
                 type="button"
@@ -427,21 +441,19 @@ export function AnimeWatchExperience({
                 title={`Switch player (${playerPosition} of ${players.length})`}
                 onClick={switchPlayer}
               >
-                <ArrowLeftRight size={16} />
+                <ArrowLeftRight size={16} aria-hidden="true" />
+                <span>Switch player</span>
               </button>
             ) : null}
           </div>
 
-          {usingBackup || downloadedEpisode || (!source && !loadingPlayback) ? (
+          {ownPlayer ? (
             <OwnAnimePlayer
               key={`own:${activeEpisode.number}`}
               media={catalogMedia}
               title={media.title}
               // The list's copy carries the episode's name (from the art sources) for the title.
-              episode={
-                activeSeason?.episodes.find((item) => item.number === activeEpisode.number) ??
-                activeEpisode
-              }
+              episode={listedEpisode ?? activeEpisode}
               previousEpisode={previousEpisode}
               nextEpisode={nextEpisode}
               resumeAt={

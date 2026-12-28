@@ -24,6 +24,7 @@ import "./styles/reader.css";
 import "./styles/player-chrome.css";
 import "./styles/similar.css";
 import "./styles/profile-simkl.css";
+import "./styles/entry-editor.css";
 import "./styles/loading.css";
 import "./styles/anime-simplify.css";
 import "./styles/player.css";

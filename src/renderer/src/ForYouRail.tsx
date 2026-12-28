@@ -6,7 +6,9 @@ import { ContentCarousel } from "./ContentCarousel";
 import { RailHoverActions } from "./RailHoverActions";
 import { CoverImage } from "./CoverImage";
 import type { ViewerAccess } from "./viewer-access";
+import { useSeen } from "./useSeen";
 import type { ForYou } from "./useForYou";
+import { mediaKindLabel } from "./format-label";
 import { friendlyRemoteError } from "./remote-error";
 import { arrangeFeed, type FeedSlot } from "./feed-layout";
 
@@ -100,23 +102,26 @@ export function ForYouRail({
           <div>
             <h2>For You</h2>
           </div>
-          <button
-            className="for-you-refresh"
-            type="button"
-            disabled={state.loading || state.busy}
-            onClick={() => {
-              setRefreshSpin((spin) => spin + 1);
-              state.refresh();
-            }}
-          >
-            <RefreshCw
-              key={refreshSpin}
-              size={15}
-              className={refreshSpin ? "refresh-spin-once" : undefined}
-              aria-hidden="true"
-            />
-            {state.loading ? (state.feed ? "Refreshing…" : "Loading…") : "Refresh"}
-          </button>
+          {/* While the feed still learns there is nothing to refresh. */}
+          {state.error || (state.feed && state.feed.status !== "learning") ? (
+            <button
+              className="for-you-refresh"
+              type="button"
+              disabled={state.loading || state.busy}
+              onClick={() => {
+                setRefreshSpin((spin) => spin + 1);
+                state.refresh();
+              }}
+            >
+              <RefreshCw
+                key={refreshSpin}
+                size={15}
+                className={refreshSpin ? "refresh-spin-once" : undefined}
+                aria-hidden="true"
+              />
+              {state.loading ? (state.feed ? "Refreshing…" : "Loading…") : "Refresh"}
+            </button>
+          ) : null}
         </div>
         {state.error ? (
           <p role="alert" className="latest-updates-error">
@@ -218,38 +223,7 @@ function DiscoveryCard({
     genres: [],
     siteUrl: `https://anilist.co/${item.mediaType === "ANIME" ? "anime" : "manga"}/${item.anilistId}`,
   };
-  const card = useRef<HTMLElement>(null);
-  const callback = useRef(onVisible);
-  useEffect(() => {
-    callback.current = onVisible;
-  }, [onVisible]);
-  useEffect(() => {
-    let visible = false;
-    let recorded = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const schedule = (): void => {
-      clearTimeout(timer);
-      if (!recorded && visible && document.visibilityState === "visible")
-        timer = setTimeout(() => {
-          recorded = true;
-          callback.current();
-        }, 500);
-    };
-    const observer = new IntersectionObserver(
-      (entries) => {
-        visible = entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.6);
-        schedule();
-      },
-      { threshold: 0.6 },
-    );
-    if (card.current) observer.observe(card.current);
-    document.addEventListener("visibilitychange", schedule);
-    return () => {
-      clearTimeout(timer);
-      observer.disconnect();
-      document.removeEventListener("visibilitychange", schedule);
-    };
-  }, []);
+  const card = useSeen<HTMLElement>(onVisible);
   return (
     <article ref={card} className="rail-card for-you-card">
       <span className="rail-art">
@@ -292,7 +266,11 @@ function DiscoveryCard({
             }
           />
         ) : null}
-        <span className="rail-badge">{item.mediaType === "ANIME" ? "Anime" : "Manga"}</span>
+        <span className="rail-badge">
+          {item.mediaType === "ANIME"
+            ? "Anime"
+            : mediaKindLabel({ format: "MANGA", countryOfOrigin: item.origin })}
+        </span>
         <button
           className="for-you-dismiss"
           type="button"

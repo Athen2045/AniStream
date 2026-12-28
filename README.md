@@ -110,7 +110,13 @@ Download the installer for your platform from the
 | Platform | File                        | Requires                           |
 | -------- | --------------------------- | ---------------------------------- |
 | Windows  | `AniStream.Setup.2.2.4.exe` | Windows 10 or 11, x64              |
-| macOS    | `AniStream-2.2.4-arm64.dmg` | macOS 12 or newer on Apple Silicon |
+| macOS    | `AniStream-2.2.4-arm64.dmg` | macOS 13 or newer on Apple Silicon |
+
+> [!WARNING]
+> **Known issue on Mac:** version 2.2.4 can show _"AniStream" is damaged and can't be opened_. Your
+> Mac is fine and your download isn't corrupted: we packaged the Mac app incorrectly. Downloading
+> 2.2.4 again won't help, and **Open Anyway** may not appear. Click **Cancel** and wait for the next
+> version, which includes the fix. Windows is not affected.
 
 Both installers are unsigned. On Windows, select **More info → Run anyway** if SmartScreen warns
 you. On macOS, open **System Settings → Privacy & Security** and choose **Open Anyway** after the

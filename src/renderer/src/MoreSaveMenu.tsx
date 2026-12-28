@@ -115,6 +115,7 @@ export function MoreSaveMenu({
               ref={menu}
               id={menuId}
               className="more-save-menu"
+              data-world="more"
               role="menu"
               aria-label={`Save ${title}`}
               style={{ top: position.top, left: position.left }}

@@ -22,13 +22,14 @@ export function adjustScores(scored: HybridScored[], adjust: ScoreAdjustments): 
   return scored
     .map((row) => {
       const key = itemKey(row.features);
-      let multiplier = 1;
+      let fade = 1;
       const ignored = adjust.ignored?.get(key) ?? 0;
       if (ignored > IGNORED_FREE_DAYS)
-        multiplier *= Math.max(IGNORED_FLOOR, IGNORED_FADE ** (ignored - IGNORED_FREE_DAYS));
-      multiplier *= freshness(row.features, adjust.now);
+        fade = Math.max(IGNORED_FLOOR, IGNORED_FADE ** (ignored - IGNORED_FREE_DAYS));
+      let multiplier = fade * freshness(row.features, adjust.now);
       if (adjust.continuation?.has(key)) multiplier *= CONTINUATION_BOOST;
-      return multiplier === 1 ? row : { ...row, rawScore: row.rawScore * multiplier };
+      if (multiplier === 1 && fade === 1) return row;
+      return { ...row, rawScore: row.rawScore * multiplier, ...(fade < 1 ? { fade } : {}) };
     })
     .sort((a, b) => b.rawScore - a.rawScore || compareItems(a.features, b.features));
 }

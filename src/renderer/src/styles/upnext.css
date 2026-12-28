@@ -448,7 +448,6 @@
 
 /* ---------- Episode tiles: queue one exact episode ---------- */
 .episode-tile-wrap {
-  position: relative;
   display: grid;
   min-width: 0;
 }

@@ -19,11 +19,11 @@ const glyph = (path: React.ReactNode): React.JSX.Element => (
 );
 
 /**
- * Windows window controls in a small glass pill (TV-style rail, user decision 2026-10-20), plus
- * the invisible strip along the top that drags the window (double-click maximises). macOS keeps
- * its native traffic lights, so this renders only on Windows.
+ * The invisible strip along the top that drags the window (double-click maximises), plus, on
+ * Windows, the window controls in a small glass pill (TV-style rail, user decision 2026-10-20).
+ * macOS keeps its native traffic lights; there the space around them drags the window too.
  */
-export function WindowControls(): React.JSX.Element | null {
+export function WindowControls(): React.JSX.Element {
   const windows = document.documentElement.dataset.platform === "win32";
   const shown = useCaptionControlsShown();
   const [maximized, setMaximized] = useState(false);
@@ -48,7 +48,13 @@ export function WindowControls(): React.JSX.Element | null {
     };
   }, [windows]);
 
-  if (!windows) return null;
+  if (!windows)
+    return (
+      <>
+        <div className="window-drag-strip" aria-hidden="true" />
+        <div className="window-drag-corner" aria-hidden="true" />
+      </>
+    );
   const act = (action: WindowControlAction) => () =>
     void window.anistream.controlWindow(action).catch(() => undefined);
   return (

@@ -139,6 +139,8 @@ export interface RecommendationResult {
   malId?: number;
   title: string;
   coverUrl?: string;
+  /** AniList's country, so the card can say Manhwa or Manhua; absent on feeds saved earlier. */
+  origin?: string;
   score: number;
   reasonCodes: RecommendationReasonCode[];
   relatedTo?: number;

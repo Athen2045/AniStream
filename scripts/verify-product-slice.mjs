@@ -10,6 +10,7 @@ const [
   renderer,
   catalog,
   catalogStyles,
+  redesignStyles,
   mangaKind,
   animeSource,
   animeWatch,
@@ -34,6 +35,7 @@ const [
   readFile("src/renderer/src/App.tsx", "utf8"),
   readFile("src/renderer/src/CatalogView.tsx", "utf8"),
   readFile("src/renderer/src/styles.css", "utf8"),
+  readFile("src/renderer/src/styles/redesign.css", "utf8"),
   readFile("src/main/manga-kind.ts", "utf8"),
   readFile("src/main/anime-source.ts", "utf8"),
   readFile("src/renderer/src/AnimeWatchExperience.tsx", "utf8"),
@@ -94,7 +96,7 @@ for (const [name, source, fragments] of [
       "getLatestMangaUpdates",
     ],
   ],
-  ["latest grid styles", catalogStyles, ["grid-template-columns: repeat(7", "latest-update-card"]],
+  ["latest grid styles", catalogStyles, ["latest-updates-grid", "latest-update-card"]],
   [
     "manga publication classifier",
     mangaKind,
@@ -150,6 +152,11 @@ for (const [name, source, fragments] of [
   for (const fragment of fragments) {
     if (!source.includes(fragment)) throw new Error(`${name} is missing ${fragment}`);
   }
+}
+
+// Other sheets have seven-column grids too, so match the Latest Updates rule itself.
+if (!/\.latest-updates-grid\s*\{[^}]*grid-template-columns:\s*repeat\(7,/.test(redesignStyles)) {
+  throw new Error("The Latest Updates grid must stay seven columns wide.");
 }
 
 if (main.includes("await aniList.restore()")) {
