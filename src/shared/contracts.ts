@@ -65,6 +65,8 @@ export interface AniListMedia {
   /** AniList's fixed 1900×400 banner, when the title has one. */
   bannerUrl?: string;
   format?: string;
+  /** Two-letter country; tells manhwa (KR) and manhua (CN, TW) from manga. */
+  countryOfOrigin?: string;
   status?: string;
   totalProgress?: number;
   totalVolumes?: number;
@@ -107,8 +109,6 @@ export interface AniListCatalogMedia extends AniListMedia {
   popularity?: number;
   season?: string;
   seasonYear?: number;
-  /** Two-letter country; tells manhwa (KR) and manhua (CN, TW) from manga. */
-  countryOfOrigin?: string;
 }
 
 export interface AniListPageInfo {

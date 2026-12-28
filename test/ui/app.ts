@@ -267,10 +267,36 @@ export async function stubMember(app: ElectronApplication): Promise<void> {
         siteUrl: `https://anilist.co/anime/${7_100_001 + index}`,
       },
     }));
+    // The newest entry: scored, and three aired episodes behind.
+    Object.assign(entries[0]!, { score: 8 });
+    Object.assign(entries[0]!.media, {
+      nextAiringEpisode: { episode: 5, airingAt: Math.floor(Date.now() / 1_000) + 86_400 },
+    });
     const dashboard = {
       profile,
       animeLists: [{ name: "Watching", isCustomList: false, entries }],
-      mangaLists: [],
+      mangaLists: [
+        {
+          name: "Reading",
+          isCustomList: false,
+          entries: [
+            {
+              ...entries[0],
+              id: 1_001,
+              progress: 12,
+              media: {
+                ...entries[0]!.media,
+                id: 7_200_001,
+                type: "MANGA",
+                title: "Fixture Manhwa",
+                format: "MANGA",
+                countryOfOrigin: "KR",
+                totalProgress: undefined,
+              },
+            },
+          ],
+        },
+      ],
       fetchedAt: new Date().toISOString(),
     };
     for (const channel of ["anilist:auth-state", "anilist:dashboard", "anilist:cached-dashboard"])
@@ -279,4 +305,41 @@ export async function stubMember(app: ElectronApplication): Promise<void> {
     ipcMain.handle("anilist:dashboard", () => dashboard);
     ipcMain.handle("anilist:cached-dashboard", () => dashboard);
   }, FIXTURE_MEMBER);
+}
+
+/** A `launchApp({ setup })` step: a connected fixture Simkl account with two movies and a show. */
+export async function stubSimkl(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ ipcMain }) => {
+    const updatedAt = new Date().toISOString();
+    const status = {
+      auth: { status: "connected", userName: "FixtureSimkl", canWrite: true },
+      library: { movies: 2, shows: 1, unmatched: 0, syncing: false, syncedAt: updatedAt },
+    };
+    const stats = { totalMinutes: 3_120, movieMinutes: 240, tvMinutes: 2_880, episodes: 6 };
+    const item = { status: "completed", watchedEpisodes: 0, updatedAt };
+    const items = [
+      { ...item, type: "MOVIE", simklId: 1, tmdbId: 1, title: "Fixture Film One", rating: 9 },
+      { ...item, type: "MOVIE", simklId: 2, tmdbId: 2, title: "Fixture Film Two" },
+      {
+        ...item,
+        type: "TV",
+        simklId: 3,
+        tmdbId: 3,
+        title: "Fixture Series",
+        status: "watching",
+        watchedEpisodes: 6,
+        totalEpisodes: 12,
+      },
+    ];
+    const answers = {
+      "simkl:status": status,
+      "simkl:sync": status,
+      "simkl:profile": { name: "FixtureSimkl", stats, items },
+      "simkl:stats": stats,
+    };
+    for (const [channel, answer] of Object.entries(answers)) {
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, () => answer);
+    }
+  });
 }

@@ -1,4 +1,4 @@
-import { ExternalLink, LayoutGrid, List, Search } from "lucide-react";
+import { LayoutGrid, List, Search } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMemo, useState } from "react";
 import type {
@@ -19,8 +19,6 @@ import { Select } from "./Select";
 import { formatMediaLabel } from "./format-label";
 import { usePersonalLibrary } from "./PersonalLibraryProvider";
 import {
-  buildLibraryShelves,
-  meanScore,
   readLibraryView,
   shelfFormats,
   writeLibraryView,
@@ -28,20 +26,12 @@ import {
   type LibrarySort,
   type LibraryView,
 } from "./profile-library";
-import { ProfileHeroBand } from "./ProfileHeroBand";
+import { ProfileHeader, type ProfileStat } from "./ProfileHeader";
 import { ProfileLookDialog } from "./ProfileLookDialog";
-import { SourceLogo } from "./SourceLogo";
 import { choosePicture, useProfileLook } from "./profile-look";
-import { ProfileSyncChip, type ProfileSyncSource } from "./ProfileSyncChip";
-import {
-  EditLookButton,
-  StatPlaceholder,
-  ProfileCredits,
-  SimklLibraryPanel,
-  SimklSyncRow,
-  days,
-  simklCounts,
-} from "./SimklProfile";
+import type { ProfileSyncSource } from "./ProfileSyncChip";
+import { counted, libraryScores, summarizeScores, summarizeSync, watchTime } from "./profile-stats";
+import { ProfileCredits, SimklLibraryPanel, simklStats } from "./SimklProfile";
 
 type ProfileSection = "LIBRARY" | "MOVIE" | "TV";
 
@@ -113,6 +103,33 @@ export function ProfileView({
     (simklStatus?.auth.status === "connected" ? simklStatus.auth.avatarUrl : undefined);
   const picture = choosePicture(look.picture, dashboard.profile.avatarUrl, simklPicture);
 
+  const { state } = usePersonalLibrary();
+  const sync = summarizeSync({
+    anilist: {
+      syncing: state.syncing,
+      pending: state.pending,
+      fetchedAt: dashboard.fetchedAt,
+    },
+    simkl: both ? (simklStatus?.library ?? null) : undefined,
+  });
+  const stats = useMemo(
+    () =>
+      profileStats(
+        dashboard,
+        both ? simklStats(simkl, simklStatsLoading, simklStatus?.library) : [],
+      ),
+    [both, dashboard, simkl, simklStatsLoading, simklStatus?.library],
+  );
+  // AniList scores and Simkl ratings together (both on a 10-point scale here).
+  const scores = useMemo(
+    () =>
+      summarizeScores([
+        ...libraryScores([...dashboard.animeLists, ...dashboard.mangaLists]),
+        ...(both ? (simkl?.items ?? []) : []).flatMap((item) => (item.rating ? [item.rating] : [])),
+      ]),
+    [both, dashboard, simkl],
+  );
+
   const changeView = (next: LibraryView): void => {
     writeLibraryView(mediaType, next);
     setViews((current) => ({ ...current, [mediaType]: next }));
@@ -121,12 +138,19 @@ export function ProfileView({
   return (
     <div className="profile-page">
       <ProfileHeader
-        dashboard={dashboard}
-        pictureUrl={picture.url}
-        simkl={simkl}
-        simklStatus={both ? simklStatus : undefined}
-        simklStatsLoading={simklStatsLoading}
+        name={dashboard.profile.name}
+        about={dashboard.profile.about ? plainBio(dashboard.profile.about) : undefined}
+        pictureUrl={cachedArtworkUrl(picture.url ?? dashboard.profile.avatarUrl)}
+        pictureAlt={`${dashboard.profile.name}'s avatar`}
+        banner={dashboard.profile.bannerUrl}
+        sync={sync}
         syncSources={syncSources}
+        links={[
+          { label: "AniList", href: dashboard.profile.siteUrl },
+          ...(both ? [{ label: "Simkl", href: "https://simkl.com/" }] : []),
+        ]}
+        stats={stats}
+        scores={scores}
         onEditLook={() => setEditing(true)}
       />
 
@@ -169,26 +193,6 @@ export function ProfileView({
               </button>
             ))
           : null}
-        {both ? (
-          <a
-            className="profile-anilist-link profile-simkl-link"
-            href="https://simkl.com/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            <ExternalLink size={14} aria-hidden="true" />
-            Simkl
-          </a>
-        ) : null}
-        <a
-          className="profile-anilist-link"
-          href={dashboard.profile.siteUrl}
-          target="_blank"
-          rel="noreferrer"
-        >
-          <ExternalLink size={14} aria-hidden="true" />
-          {both ? "AniList" : "View on AniList"}
-        </a>
       </nav>
 
       {section === "MOVIE" || section === "TV" ? (
@@ -213,76 +217,81 @@ export function ProfileView({
 
       {section === "LIBRARY" ? (
         <section className="library-shell">
-          <div className="library-chips" role="tablist" aria-label={`${noun} lists`}>
-            {shelves.map((shelf) => (
-              <button
-                key={shelf.key}
-                type="button"
-                role="tab"
-                aria-selected={shelf.key === activeShelfKey}
-                aria-controls="profile-library-results"
-                className={shelf.key === activeShelfKey ? "is-active" : undefined}
-                onClick={() => onSelectShelf(shelf.key)}
-              >
-                {shelf.label}
-                <em>{shelf.entries.length}</em>
-              </button>
-            ))}
-          </div>
+          <div className="library-bar">
+            <div className="library-chips" role="tablist" aria-label={`${noun} lists`}>
+              {shelves.map((shelf) => (
+                <button
+                  key={shelf.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={shelf.key === activeShelfKey}
+                  aria-controls="profile-library-results"
+                  className={shelf.key === activeShelfKey ? "is-active" : undefined}
+                  onClick={() => onSelectShelf(shelf.key)}
+                >
+                  {shelf.label}
+                  <em>{shelf.entries.length}</em>
+                </button>
+              ))}
+            </div>
 
-          <div className="library-toolbar">
-            <label className="library-search">
-              <span className="sr-only">Filter this list</span>
-              <Search size={16} aria-hidden="true" />
-              <input
-                value={listQuery}
-                onChange={(event) => onListQuery(event.target.value)}
-                placeholder={`Filter ${noun} by title`}
-              />
-            </label>
-            {formats.length > 1 ? (
-              <Select
-                className="library-format"
-                value={formatFilter}
-                onChange={onFormatFilter}
-                ariaLabel="Format"
+            <div className="library-toolbar">
+              <label className="library-search">
+                <span className="sr-only">Filter this list</span>
+                <Search size={16} aria-hidden="true" />
+                <input
+                  value={listQuery}
+                  onChange={(event) => onListQuery(event.target.value)}
+                  placeholder="Filter by title"
+                />
+              </label>
+              {formats.length > 1 ? (
+                <Select
+                  className="library-format"
+                  value={formatFilter}
+                  onChange={onFormatFilter}
+                  ariaLabel="Format"
+                  options={[
+                    { value: "", label: "All formats" },
+                    ...formats.map((format) => ({
+                      value: format,
+                      label: formatMediaLabel(format),
+                    })),
+                  ]}
+                />
+              ) : null}
+              <Select<LibrarySort>
+                className="library-sort"
+                value={librarySort}
+                onChange={onLibrarySort}
+                ariaLabel={`Sort ${noun} list`}
                 options={[
-                  { value: "", label: "All formats" },
-                  ...formats.map((format) => ({ value: format, label: formatMediaLabel(format) })),
+                  { value: "UPDATED_DESC", label: "Recently updated" },
+                  { value: "TITLE_ASC", label: "Title A-Z" },
+                  { value: "SCORE_DESC", label: "Highest score" },
+                  { value: "PROGRESS_DESC", label: "Most progress" },
                 ]}
               />
-            ) : null}
-            <Select<LibrarySort>
-              className="library-sort"
-              value={librarySort}
-              onChange={onLibrarySort}
-              ariaLabel={`Sort ${noun} list`}
-              options={[
-                { value: "UPDATED_DESC", label: "Recently updated" },
-                { value: "TITLE_ASC", label: "Title A-Z" },
-                { value: "SCORE_DESC", label: "Highest score" },
-                { value: "PROGRESS_DESC", label: "Most progress" },
-              ]}
-            />
-            <div className="library-view-toggle" role="group" aria-label="Library view">
-              <button
-                type="button"
-                aria-pressed={view === "grid"}
-                aria-label="Grid view"
-                title="Grid view"
-                onClick={() => changeView("grid")}
-              >
-                <LayoutGrid size={16} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                aria-pressed={view === "list"}
-                aria-label="List view"
-                title="List view"
-                onClick={() => changeView("list")}
-              >
-                <List size={16} aria-hidden="true" />
-              </button>
+              <div className="library-view-toggle" role="group" aria-label="Library view">
+                <button
+                  type="button"
+                  aria-pressed={view === "grid"}
+                  aria-label="Grid view"
+                  title="Grid view"
+                  onClick={() => changeView("grid")}
+                >
+                  <LayoutGrid size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={view === "list"}
+                  aria-label="List view"
+                  title="List view"
+                  onClick={() => changeView("list")}
+                >
+                  <List size={16} aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -298,10 +307,10 @@ export function ProfileView({
               exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
               transition={transition}
             >
-              <div className="library-heading">
-                <h2>{activeShelf?.label ?? "No list"}</h2>
-                <span aria-live="polite">{visibleEntries.length} titles</span>
-              </div>
+              <h2 className="sr-only">{activeShelf?.label ?? "No list"}</h2>
+              <p className="sr-only" aria-live="polite">
+                {counted(visibleEntries.length, "title")}
+              </p>
               {view === "list" ? (
                 <div className="library-table" role="table" aria-label={`${noun} list`}>
                   <div className="library-row library-row--head" role="row">
@@ -352,230 +361,22 @@ export function ProfileView({
   );
 }
 
-/** Banner band (shared 1900×400 geometry; user banners are center-cropped), avatar, and stats. */
-function ProfileHeader({
-  dashboard,
-  pictureUrl,
-  simkl,
-  simklStatus,
-  simklStatsLoading,
-  syncSources,
-  onEditLook,
-}: {
-  dashboard: AniListDashboard;
-  pictureUrl?: string;
-  simkl?: SimklProfile;
-  simklStatus?: SimklStatus;
-  simklStatsLoading: boolean;
-  syncSources: readonly ProfileSyncSource[];
-  onEditLook: () => void;
-}): React.JSX.Element {
-  const { profile } = dashboard;
-  const { state } = usePersonalLibrary();
-  const simklTotals = useMemo(() => (simkl ? simklCounts(simkl.items) : undefined), [simkl]);
-  const counts = useMemo(() => {
-    const anime = buildLibraryShelves(dashboard.animeLists, true);
-    const manga = buildLibraryShelves(dashboard.mangaLists, false);
-    const size = (shelves: LibraryShelf[], key: string) =>
-      shelves.find((shelf) => shelf.key === key)?.entries.length ?? 0;
-    return {
-      watching: size(anime, "status:CURRENT") + size(anime, "status:REPEATING"),
-      reading: size(manga, "status:CURRENT") + size(manga, "status:REPEATING"),
-      planning: size(anime, "status:PLANNING") + size(manga, "status:PLANNING"),
-      score: meanScore([...dashboard.animeLists, ...dashboard.mangaLists]),
-    };
-  }, [dashboard]);
-  // Combined mean over AniList scores and Simkl ratings (both on a 10-point scale here).
-  const combinedScore = useMemo(() => {
-    if (!simklTotals) return counts.score;
-    const rated = (counts.score?.rated ?? 0) + simklTotals.rated;
-    if (!rated) return undefined;
-    const total =
-      (counts.score ? counts.score.mean * counts.score.rated : 0) +
-      simklTotals.mean * simklTotals.rated;
-    return { mean: total / rated, rated };
-  }, [counts.score, simklTotals]);
-
-  return (
-    <header className="profile-header">
-      <ProfileHeroBand banner={profile.bannerUrl} pictureUrl={pictureUrl} />
-      <ProfileSyncChip sources={syncSources} />
-      <EditLookButton onClick={onEditLook} />
-      <div className="profile-main">
-        <div className="profile-avatar-xl">
-          <img
-            src={cachedArtworkUrl(pictureUrl ?? profile.avatarUrl)}
-            alt={`${profile.name}'s avatar`}
-            decoding="async"
-          />
-        </div>
-        <div className="profile-identity">
-          <p className="title-kicker">
-            {simklStatus ? (
-              <>
-                <span className="profile-source">
-                  <SourceLogo source="anilist" />
-                  AniList
-                  <i className="profile-plus">+</i>
-                  <SourceLogo source="simkl" />
-                  Simkl
-                </span>
-                <span className="profile-connected">Both connected</span>
-              </>
-            ) : (
-              <>
-                <span>AniList profile</span>
-                <span className="profile-connected">Connected</span>
-              </>
-            )}
-          </p>
-          <h1 data-profile-heading tabIndex={-1}>
-            {profile.name}
-          </h1>
-          {profile.about ? <p className="profile-about">{plainBio(profile.about)}</p> : null}
-          {simklTotals ? (
-            <div className="profile-stat-pair profile-stat-pair--both" aria-label="Statistics">
-              <div>
-                <strong>
-                  {profile.animeCount.toLocaleString()}
-                  <small>anime</small>
-                </strong>
-                <span>
-                  {profile.episodesWatched.toLocaleString()} eps · {days(profile.minutesWatched)}
-                </span>
-              </div>
-              <div>
-                <strong>
-                  {profile.mangaCount.toLocaleString()}
-                  <small>manga</small>
-                </strong>
-                <span>{profile.chaptersRead.toLocaleString()} chapters</span>
-              </div>
-              <div>
-                <strong>
-                  {simklTotals.movies.toLocaleString()}
-                  <small>movies</small>
-                </strong>
-                {simkl?.stats ? (
-                  <span>{Math.round(simkl.stats.movieMinutes / 60).toLocaleString()} hours</span>
-                ) : simklStatsLoading ? (
-                  <StatPlaceholder width={80} />
-                ) : (
-                  <span>{simklTotals.moviesDone} completed</span>
-                )}
-              </div>
-              <div>
-                <strong>
-                  {simklTotals.shows.toLocaleString()}
-                  <small>shows</small>
-                </strong>
-                <span>
-                  {simklTotals.episodes.toLocaleString()} eps
-                  {simkl?.stats ? ` · ${days(simkl.stats.tvMinutes)}` : ""}
-                </span>
-              </div>
-              {combinedScore ? (
-                <div>
-                  <strong>
-                    {combinedScore.mean.toFixed(1)}
-                    <small>mean</small>
-                  </strong>
-                  <span>{combinedScore.rated} rated</span>
-                </div>
-              ) : null}
-            </div>
-          ) : (
-            <div className="profile-stat-pair" aria-label="AniList statistics">
-              <div>
-                <strong>
-                  {profile.animeCount.toLocaleString()}
-                  <small>anime</small>
-                </strong>
-                <span>
-                  {profile.episodesWatched.toLocaleString()} episodes ·{" "}
-                  {formatMinutes(profile.minutesWatched)} watched
-                </span>
-              </div>
-              <div>
-                <strong>
-                  {profile.mangaCount.toLocaleString()}
-                  <small>manga</small>
-                </strong>
-                <span>
-                  {profile.chaptersRead.toLocaleString()} chapters ·{" "}
-                  {profile.volumesRead.toLocaleString()} volumes
-                </span>
-              </div>
-              {counts.score ? (
-                <div>
-                  <strong>
-                    {counts.score.mean.toFixed(1)}
-                    <small>mean score</small>
-                  </strong>
-                  <span>across {counts.score.rated} rated titles</span>
-                </div>
-              ) : null}
-            </div>
-          )}
-        </div>
-        <dl className="title-facts profile-sync">
-          <div>
-            <dt className={simklStatus ? "profile-sync-source" : undefined}>
-              {simklStatus ? <SourceLogo source="anilist" /> : null}
-              {simklStatus ? "AniList" : "AniList sync"}
-            </dt>
-            <dd className={state.pending ? "is-pending" : "is-synced"}>
-              {state.syncing
-                ? "Syncing…"
-                : state.pending
-                  ? `${state.pending} change${state.pending === 1 ? "" : "s"} waiting`
-                  : `Up to date · ${relativeTime(dashboard.fetchedAt)}`}
-            </dd>
-          </div>
-          {simklStatus ? <SimklSyncRow status={simklStatus} label="Simkl" /> : null}
-          <div>
-            <dt>Watching</dt>
-            <dd>
-              {simklTotals
-                ? `${counts.watching} anime · ${simklTotals.byStatus.watching} shows`
-                : counts.watching}
-            </dd>
-          </div>
-          <div>
-            <dt>Reading</dt>
-            <dd>{counts.reading}</dd>
-          </div>
-          <div>
-            <dt>Planning</dt>
-            <dd>
-              {simklTotals
-                ? `${counts.planning} · ${simklTotals.byStatus.planning} to watch`
-                : counts.planning}
-            </dd>
-          </div>
-          {simklStatus ? null : (
-            <div>
-              <dt>Offline copy</dt>
-              <dd>Saved on this device</dd>
-            </div>
-          )}
-        </dl>
-      </div>
-    </header>
-  );
-}
-
-function relativeTime(value: string): string {
-  const minutes = Math.max(0, Math.round((Date.now() - Date.parse(value)) / 60_000));
-  if (!Number.isFinite(minutes) || minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return `${Math.round(hours / 24)} d ago`;
-}
-
-function formatMinutes(minutes: number): string {
-  if (minutes < 60) return `${minutes}m`;
-  const days = Math.floor(minutes / 1_440);
-  return days ? `${days.toLocaleString()} days` : `${Math.floor(minutes / 60).toLocaleString()}h`;
+/** Time spent first, then the counts behind it. */
+function profileStats({ profile }: AniListDashboard, simkl: readonly ProfileStat[]): ProfileStat[] {
+  const anime = watchTime(profile.minutesWatched);
+  const stats: ProfileStat[] = [
+    {
+      key: "anime",
+      value: anime.value,
+      unit: `${anime.unit} of anime`,
+      detail: `${counted(profile.animeCount, "title")} · ${counted(profile.episodesWatched, "ep")}`,
+    },
+    {
+      key: "manga",
+      value: profile.chaptersRead.toLocaleString(),
+      unit: profile.chaptersRead === 1 ? "chapter" : "chapters",
+      detail: `${profile.mangaCount.toLocaleString()} manga · ${counted(profile.volumesRead, "volume")}`,
+    },
+  ];
+  return [...stats, ...simkl];
 }

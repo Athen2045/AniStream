@@ -195,12 +195,6 @@ body::-webkit-scrollbar {
 .library-sort {
   max-width: 160px;
 }
-.library-heading {
-  margin-bottom: 16px;
-}
-.library-heading h2 {
-  font-size: 18px;
-}
 .media-grid {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 24px 16px;

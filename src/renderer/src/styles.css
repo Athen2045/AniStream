@@ -2385,25 +2385,6 @@ html[data-platform="win32"] .catalog-content {
   opacity: 0.45;
 }
 
-.library-heading {
-  display: flex;
-  gap: 20px;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 18px;
-}
-
-.library-heading h2 {
-  margin: 0;
-  font-size: 1.65rem;
-  letter-spacing: -0.04em;
-}
-
-.library-heading > span {
-  color: var(--muted);
-  font-size: 0.78rem;
-}
-
 .media-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));

@@ -1,4 +1,4 @@
-import { ExternalLink, Pencil, Search, Star } from "lucide-react";
+import { Search, Star } from "lucide-react";
 import { useMemo, useState } from "react";
 import type {
   MoreCatalogItem,
@@ -9,9 +9,10 @@ import type {
 import { CoverImage } from "./CoverImage";
 import { Select } from "./Select";
 import { SourceLogo } from "./SourceLogo";
-import { ProfileHeroBand } from "./ProfileHeroBand";
+import { ProfileHeader, type ProfileStat } from "./ProfileHeader";
 import { ProfileLookDialog } from "./ProfileLookDialog";
-import { ProfileSyncChip, type ProfileSyncSource } from "./ProfileSyncChip";
+import type { ProfileSyncSource } from "./ProfileSyncChip";
+import { counted, summarizeScores, summarizeSync, watchTime } from "./profile-stats";
 
 export type SimklTab = "MOVIE" | "TV";
 type SimklStatusKey = SimklLibraryItem["status"];
@@ -60,94 +61,25 @@ export function SimklProfileView({
   const auth = status.auth.status === "connected" ? status.auth : undefined;
   const picture = profile?.avatarUrl ?? auth?.avatarUrl;
   const items = useMemo(() => profile?.items ?? [], [profile]);
-  const counts = useMemo(() => simklCounts(items), [items]);
+  const scores = useMemo(
+    () => summarizeScores(items.flatMap((item) => (item.rating ? [item.rating] : []))),
+    [items],
+  );
 
   return (
     <div className="profile-page profile-page--simkl">
-      <header className="profile-header">
-        <ProfileHeroBand pictureUrl={picture} />
-        <ProfileSyncChip sources={syncSources} />
-        <EditLookButton onClick={() => setEditing(true)} />
-        <div className="profile-main">
-          <div className="profile-avatar-xl">
-            {picture ? (
-              <img src={picture} alt={`${auth?.userName ?? "Simkl"} picture`} decoding="async" />
-            ) : null}
-          </div>
-          <div className="profile-identity">
-            <p className="title-kicker">
-              <span className="profile-source">
-                <SourceLogo source="simkl" />
-                Simkl profile
-              </span>
-              <span className="profile-connected">Connected</span>
-            </p>
-            <h1 data-profile-heading tabIndex={-1}>
-              {profile?.name ?? auth?.userName ?? "Simkl"}
-            </h1>
-            {profile?.joinedAt ? (
-              <p className="profile-about">On Simkl since {monthYear(profile.joinedAt)}</p>
-            ) : null}
-            <div className="profile-stat-pair" aria-label="Simkl statistics">
-              <div>
-                <strong>
-                  {(profile ? counts.movies : (status.library?.movies ?? 0)).toLocaleString()}
-                  <small>movies</small>
-                </strong>
-                {profile?.stats ? (
-                  <span>{hours(profile.stats.movieMinutes)} watched</span>
-                ) : statsLoading || !profile ? (
-                  <StatPlaceholder width={120} />
-                ) : (
-                  <span>{counts.moviesDone} completed</span>
-                )}
-              </div>
-              <div>
-                <strong>
-                  {(profile ? counts.shows : (status.library?.shows ?? 0)).toLocaleString()}
-                  <small>TV shows</small>
-                </strong>
-                {profile ? (
-                  <span>
-                    {counts.episodes.toLocaleString()} episodes
-                    {profile.stats ? ` · ${days(profile.stats.tvMinutes)}` : ""}
-                  </span>
-                ) : (
-                  <StatPlaceholder width={150} />
-                )}
-              </div>
-              {counts.rated ? (
-                <div>
-                  <strong>
-                    {counts.mean.toFixed(1)}
-                    <small>mean rating</small>
-                  </strong>
-                  <span>across {counts.rated} rated titles</span>
-                </div>
-              ) : null}
-            </div>
-          </div>
-          <dl className="title-facts profile-sync">
-            <SimklSyncRow status={status} label="Simkl sync" />
-            <div>
-              <dt>Watching</dt>
-              <dd>{counts.byStatus.watching}</dd>
-            </div>
-            <div>
-              <dt>Plan to watch</dt>
-              <dd>{counts.byStatus.planning}</dd>
-            </div>
-            <div>
-              <dt>Completed</dt>
-              <dd>{counts.byStatus.completed}</dd>
-            </div>
-            <div>
-              <dt>Offline copy</dt>
-              <dd>Saved on this device</dd>
-            </div>
-          </dl>
-        </div>
-      </header>
+      <ProfileHeader
+        name={profile?.name ?? auth?.userName ?? "Simkl"}
+        about={profile?.joinedAt ? `On Simkl since ${monthYear(profile.joinedAt)}` : undefined}
+        pictureUrl={picture}
+        pictureAlt={`${auth?.userName ?? "Simkl"} picture`}
+        sync={summarizeSync({ simkl: status.library ?? null })}
+        syncSources={syncSources}
+        links={[{ label: "Simkl", href: "https://simkl.com/" }]}
+        stats={simklStats(profile, statsLoading, status.library)}
+        scores={scores}
+        onEditLook={() => setEditing(true)}
+      />
 
       <nav className="title-tabs profile-tabs" aria-label="Profile sections">
         <span className="title-tabs-cover" aria-hidden="true" />
@@ -167,15 +99,6 @@ export function SimklProfileView({
             {label}
           </button>
         ))}
-        <a
-          className="profile-anilist-link"
-          href="https://simkl.com/"
-          target="_blank"
-          rel="noreferrer"
-        >
-          <ExternalLink size={14} aria-hidden="true" />
-          Simkl
-        </a>
       </nav>
 
       {!profile ? (
@@ -195,11 +118,6 @@ export function SimklProfileView({
   );
 }
 
-/** A shimmering line where a number is still on its way. */
-export function StatPlaceholder({ width }: { width: number }): React.JSX.Element {
-  return <span className="sk-line profile-stat-placeholder" style={{ width }} aria-hidden="true" />;
-}
-
 /** Poster shapes until the saved Simkl copy is read. */
 function LibraryPlaceholder(): React.JSX.Element {
   return (
@@ -210,53 +128,6 @@ function LibraryPlaceholder(): React.JSX.Element {
         ))}
       </div>
     </section>
-  );
-}
-
-export function EditLookButton({ onClick }: { onClick: () => void }): React.JSX.Element {
-  return (
-    <button type="button" className="profile-edit-look" onClick={onClick}>
-      <Pencil size={14} aria-hidden="true" />
-      Edit look
-    </button>
-  );
-}
-
-export function SimklSyncRow({
-  status,
-  label,
-}: {
-  status: SimklStatus;
-  label: string;
-}): React.JSX.Element {
-  const library = status.library;
-  return (
-    <div>
-      <dt className="profile-sync-source">
-        <SourceLogo source="simkl" />
-        {label}
-      </dt>
-      <dd className={library?.error ? "is-pending" : "is-synced"}>
-        {library?.syncing ? (
-          "Updating…"
-        ) : library?.error ? (
-          <>
-            Saved copy ·{" "}
-            <button
-              type="button"
-              className="profile-sync-retry"
-              onClick={() => void window.anistream.syncSimkl().catch(() => undefined)}
-            >
-              Retry
-            </button>
-          </>
-        ) : library?.syncedAt ? (
-          `Up to date · ${ago(library.syncedAt)}`
-        ) : (
-          "Not synced yet"
-        )}
-      </dd>
-    </div>
   );
 }
 
@@ -280,40 +151,62 @@ export function ProfileCredits({ anilist }: { anilist: boolean }): React.JSX.Ele
   );
 }
 
-export function simklCounts(items: readonly SimklLibraryItem[]) {
-  const byStatus: Record<SimklStatusKey, number> = {
-    watching: 0,
-    planning: 0,
-    completed: 0,
-    paused: 0,
-    dropped: 0,
-  };
-  let rated = 0;
-  let total = 0;
-  let episodes = 0;
-  let movies = 0;
-  let moviesDone = 0;
-  for (const item of items) {
-    byStatus[item.status] += 1;
-    if (item.type === "MOVIE") {
-      movies += 1;
-      if (item.status === "completed") moviesDone += 1;
-    } else episodes += item.watchedEpisodes;
-    if (item.rating) {
-      rated += 1;
-      total += item.rating;
-    }
+/** Movie and TV time from Simkl, or the counts of titles while Simkl has no times to give. */
+export function simklStats(
+  profile: SimklProfile | undefined,
+  statsLoading: boolean,
+  library?: SimklStatus["library"],
+): ProfileStat[] {
+  const items = profile?.items ?? [];
+  const movies = items.filter((item) => item.type === "MOVIE");
+  const shows = items.filter((item) => item.type === "TV");
+  const movieCount = counted(profile ? movies.length : (library?.movies ?? 0), "movie");
+  const showCount = counted(profile ? shows.length : (library?.shows ?? 0), "show");
+  const episodes = counted(
+    shows.reduce((sum, item) => sum + item.watchedEpisodes, 0),
+    "ep",
+  );
+  const time = profile?.stats;
+  if (time) {
+    // Films in hours, also past a day: "17 days of film" says less.
+    const hours = Math.round(time.movieMinutes / 60);
+    const tv = watchTime(time.tvMinutes);
+    return [
+      {
+        key: "movies",
+        value: hours.toLocaleString(),
+        unit: `${hours === 1 ? "hour" : "hours"} of film`,
+        detail: movieCount,
+      },
+      {
+        key: "tv",
+        value: tv.value,
+        unit: `${tv.unit} of TV`,
+        detail: `${showCount} · ${episodes}`,
+      },
+    ];
   }
-  return {
-    byStatus,
-    movies,
-    moviesDone,
-    shows: items.length - movies,
-    showsDone: items.filter((item) => item.type === "TV" && item.status === "completed").length,
-    episodes,
-    rated,
-    mean: rated ? total / rated : 0,
-  };
+  const loading = statsLoading || !profile;
+  if (loading)
+    return [
+      { key: "movies", value: "", unit: "", detail: movieCount, loading },
+      { key: "tv", value: "", unit: "", detail: showCount, loading },
+    ];
+  const done = movies.filter((item) => item.status === "completed").length;
+  return [
+    {
+      key: "movies",
+      value: movies.length.toLocaleString(),
+      unit: movies.length === 1 ? "movie" : "movies",
+      detail: `${done.toLocaleString()} completed`,
+    },
+    {
+      key: "tv",
+      value: shows.length.toLocaleString(),
+      unit: shows.length === 1 ? "show" : "shows",
+      detail: episodes,
+    },
+  ];
 }
 
 /** Movies or TV shows from the imported Simkl library, by Simkl status. */
@@ -336,8 +229,6 @@ export function SimklLibraryPanel({
   const [sort, setSort] = useState<"UPDATED" | "TITLE" | "RATING" | "YEAR">("UPDATED");
   const active = shelves.find((shelf) => shelf.status === chosen) ?? shelves[0];
   const noun = type === "MOVIE" ? "movies" : "shows";
-  const count = (n: number): string =>
-    `${n} ${n === 1 ? (type === "MOVIE" ? "movie" : "show") : noun}`;
   const visible = (() => {
     const needle = query.trim().toLowerCase();
     const list = (active?.items ?? []).filter(
@@ -355,49 +246,51 @@ export function SimklLibraryPanel({
 
   return (
     <section className="library-shell">
-      <div className="library-chips" role="tablist" aria-label={`${noun} lists`}>
-        {shelves.map((shelf) => (
-          <button
-            key={shelf.status}
-            type="button"
-            role="tab"
-            aria-selected={shelf === active}
-            className={shelf === active ? "is-active" : undefined}
-            onClick={() => setChosen(shelf.status)}
-          >
-            {STATUS_LABELS[shelf.status]}
-            <em>{shelf.items.length}</em>
-          </button>
-        ))}
-      </div>
-      <div className="library-toolbar">
-        <label className="library-search">
-          <span className="sr-only">Filter this list</span>
-          <Search size={16} aria-hidden="true" />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={`Filter ${noun} by title`}
+      <div className="library-bar">
+        <div className="library-chips" role="tablist" aria-label={`${noun} lists`}>
+          {shelves.map((shelf) => (
+            <button
+              key={shelf.status}
+              type="button"
+              role="tab"
+              aria-selected={shelf === active}
+              className={shelf === active ? "is-active" : undefined}
+              onClick={() => setChosen(shelf.status)}
+            >
+              {STATUS_LABELS[shelf.status]}
+              <em>{shelf.items.length}</em>
+            </button>
+          ))}
+        </div>
+        <div className="library-toolbar">
+          <label className="library-search">
+            <span className="sr-only">Filter this list</span>
+            <Search size={16} aria-hidden="true" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Filter by title"
+            />
+          </label>
+          <Select
+            className="library-sort"
+            value={sort}
+            onChange={setSort}
+            ariaLabel={`Sort ${noun}`}
+            options={[
+              { value: "UPDATED", label: "Recently watched" },
+              { value: "TITLE", label: "Title A-Z" },
+              { value: "RATING", label: "Your rating" },
+              { value: "YEAR", label: "Newest first" },
+            ]}
           />
-        </label>
-        <Select
-          className="library-sort"
-          value={sort}
-          onChange={setSort}
-          ariaLabel={`Sort ${noun}`}
-          options={[
-            { value: "UPDATED", label: "Recently watched" },
-            { value: "TITLE", label: "Title A-Z" },
-            { value: "RATING", label: "Your rating" },
-            { value: "YEAR", label: "Newest first" },
-          ]}
-        />
+        </div>
       </div>
       <div className="library-results">
-        <div className="library-heading">
-          <h2>{active ? STATUS_LABELS[active.status] : "Nothing yet"}</h2>
-          <span aria-live="polite">{count(visible.length)}</span>
-        </div>
+        <h2 className="sr-only">{active ? STATUS_LABELS[active.status] : "Nothing yet"}</h2>
+        <p className="sr-only" aria-live="polite">
+          {counted(visible.length, type === "MOVIE" ? "movie" : "show")}
+        </p>
         <div className="media-grid library-grid">
           {visible.map((item) => (
             <SimklCard key={item.simklId} item={item} onOpenMore={onOpenMore} />
@@ -468,24 +361,6 @@ function SimklCard({
       <small>{meta}</small>
     </button>
   );
-}
-
-function ago(iso: string): string {
-  const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
-  if (!Number.isFinite(minutes) || minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  const hoursAgo = Math.round(minutes / 60);
-  if (hoursAgo < 24) return `${hoursAgo} h ago`;
-  return `${Math.round(hoursAgo / 24)} d ago`;
-}
-
-export function hours(minutes: number): string {
-  return `${Math.round(minutes / 60).toLocaleString()} hours`;
-}
-
-export function days(minutes: number): string {
-  const value = minutes / 1440;
-  return value >= 1 ? `${Math.round(value).toLocaleString()} days` : hours(minutes);
 }
 
 function monthYear(iso: string): string {

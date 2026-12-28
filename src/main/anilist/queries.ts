@@ -73,6 +73,7 @@ export const DASHBOARD_QUERY = `
       }
       bannerImage
       format
+      countryOfOrigin
       status
       episodes
       chapters

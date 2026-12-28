@@ -119,6 +119,7 @@ export function normalizeMedia(value: unknown, expectedType: AniListMediaType): 
     coverColor: optionalHexColor(cover.color),
     bannerUrl: optionalString(media.bannerImage),
     format: optionalString(media.format),
+    countryOfOrigin: optionalString(media.countryOfOrigin),
     status: optionalString(media.status),
     totalProgress:
       expectedType === "ANIME" ? optionalNumber(media.episodes) : optionalNumber(media.chapters),

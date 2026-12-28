@@ -1,8 +1,9 @@
 import { Pencil, Star } from "lucide-react";
 import type { AniListEntry, AniListMedia } from "../../shared/contracts";
-import { formatMediaLabel } from "./format-label";
+import { mediaKindLabel } from "./format-label";
 import { CoverImage } from "./CoverImage";
 import { statusLabel } from "./profile-library";
+import { newEpisodes } from "./profile-stats";
 
 type OpenMedia = (media: AniListMedia, action: "details" | "play" | "read") => void;
 
@@ -56,8 +57,12 @@ export function LibraryCard({
           Edit entry
         </button>
       </div>
-      <span className="library-progress" aria-hidden="true">
-        <span style={{ transform: `scaleX(${ratio ?? (entry.progress ? 1 : 0)})` }} />
+      {/* Without a known total there is no share to draw; the line keeps its space. */}
+      <span
+        className={`library-progress${ratio === undefined ? " is-unknown" : ""}`}
+        aria-hidden="true"
+      >
+        <span style={{ transform: `scaleX(${ratio ?? 0})` }} />
       </span>
       <button
         className="library-card-title"
@@ -70,9 +75,9 @@ export function LibraryCard({
       <p className="library-card-meta">
         <span>
           {entry.progress}
-          {total ? `/${total}` : ""} {unit} · {formatMediaLabel(entry.media.format)}
+          {total ? `/${total}` : ""} {unit} · {mediaKindLabel(entry.media)}
         </span>
-        <span>{updatedAgo(entry.updatedAt)}</span>
+        <UpdatedOrNew entry={entry} />
       </p>
     </article>
   );
@@ -110,7 +115,7 @@ export function LibraryRow({
           {entry.media.title}
         </button>
         <small>
-          <em>{formatMediaLabel(entry.media.format)}</em>
+          <em>{mediaKindLabel(entry.media)}</em>
           {(entry.media.genres ?? []).slice(0, 2).join(" · ")}
         </small>
       </span>
@@ -139,7 +144,7 @@ export function LibraryRow({
         </span>
       </span>
       <span className="library-row-muted" role="cell">
-        {updatedAgo(entry.updatedAt)}
+        <UpdatedOrNew entry={entry} />
       </span>
       <span role="cell">
         <button
@@ -153,6 +158,18 @@ export function LibraryRow({
         </button>
       </span>
     </div>
+  );
+}
+
+/** Episodes waiting to be watched, else when the entry last changed. */
+function UpdatedOrNew({ entry }: { entry: AniListEntry }) {
+  const waiting = newEpisodes(entry);
+  return waiting ? (
+    <span className="library-new" title={`${waiting} aired since you last watched`}>
+      {waiting} new
+    </span>
+  ) : (
+    <span>{updatedAgo(entry.updatedAt)}</span>
   );
 }
 
